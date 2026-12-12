@@ -1,0 +1,432 @@
+// ============================================================================
+// NET SURVEY (ĐỀ TÀI N2.3) — DATABASE ERD (DBML)
+// Hệ quản trị: PostgreSQL 16+ kèm PostGIS 3+
+// Phạm vi: 1 Cơ sở dữ liệu chung cho Web User & Web Admin (10 bảng lõi CONFIRMED)
+// Phân công:
+//   - Huy (7 bảng): speedtest_servers, administrative_units, measurement_sessions,
+//                   measurements, surveys, affected_activities, survey_affected_activities
+//   - Sơn (3 bảng): admins, moderation_logs, system_configs
+// Nguyên tắc bảo mật:
+//   - TUYỆT ĐỐI không lưu địa chỉ IP thô (chỉ lưu ip_hash SHA-256 + salt)
+//   - TUYỆT ĐỐI không lưu tọa độ GPS gốc lat/lng (chỉ lưu h3_index Res 9, 15 ký tự hex — DL-055)
+//   - KHÔNG tạo bảng DEMO_COMBINED (chỉ tổng hợp động qua truy vấn)
+//   - KHÔNG lưu danh sách hoạt động khảo sát bằng JSON (dùng N-N)
+//   - KHÔNG có ô văn bản tự do (free-text) trong surveys
+// ============================================================================
+
+Project NetSurvey {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Cơ sở dữ liệu chung của hệ thống Net Survey (N2.3) sử dụng PostgreSQL + PostGIS.
+    Gồm 10 bảng lõi đã chốt tại Giai đoạn 0 & Giai đoạn 1.
+    Tương thích biên dịch trực tiếp trên dbdiagram.io.
+  '''
+}
+
+// ============================================================================
+// ENUMS (PostgreSQL ENUM types)
+// ============================================================================
+
+Enum admin_unit_level_enum {
+  PROVINCE [note: 'Cấp Tỉnh / Thành phố trực thuộc Trung ương (34 đơn vị mới)']
+  WARD     [note: 'Cấp Phường / Xã / Đặc khu trực thuộc Tỉnh/Thành phố']
+}
+
+Enum device_type_enum {
+  MOBILE  [note: 'Điện thoại thông minh']
+  DESKTOP [note: 'Máy tính để bàn / Laptop']
+  TABLET  [note: 'Máy tính bảng']
+  OTHER   [note: 'Thiết bị khác hoặc không xác định từ User-Agent']
+}
+
+Enum session_status_enum {
+  ISSUED    [note: 'Phiên đo mới được Backend cấp phát, thời hạn 10 phút']
+  QUEUED    [note: 'Đang xếp hàng chờ do máy chủ đo đạt giới hạn phiên đồng thời (X7)']
+  RUNNING   [note: 'Đang chiếm slot thực thi đo trực tiếp trên LibreSpeed (lease 90 giây)']
+  COMPLETED [note: 'Đã nhận kết quả đo hoàn chỉnh cả 4 pha']
+  PARTIAL   [note: 'Đã nhận kết quả đo một phần do người dùng xác nhận sau gián đoạn']
+  EXPIRED   [note: 'Quá hạn 10 phút hoặc hủy/timeout hàng chờ mà chưa nộp kết quả']
+}
+
+Enum data_source_enum {
+  REAL      [note: 'Dữ liệu người dùng thực đo trên Web User (luôn gán REAL dù DEMO hay PRODUCTION)']
+  SIMULATED [note: 'Dữ liệu giả lập nạp qua Seed Script (5.000 phiên / 90 ngày: 70% TP.HCM + 30% mở khóa 33 Tỉnh/Thành còn lại theo DL-052)']
+  PUBLIC    [note: 'Dữ liệu công khai nạp qua Seed Script (nguồn VNPT đã loại bỏ theo DL-048)']
+}
+
+Enum isp_enum {
+  VNPT        [note: 'VNPT / VinaPhone']
+  VIETTEL     [note: 'Viettel']
+  MOBIFONE    [note: 'MobiFone']
+  FPT_TELECOM [note: 'FPT Telecom']
+  OTHER       [note: 'Nhà mạng khác — bắt buộc nhập isp_other_name (2-50 ký tự, DL-038)']
+  UNKNOWN     [note: 'Không rõ / dữ liệu seed ngoại lai thiếu ISP']
+}
+
+Enum connection_type_enum {
+  MOBILE_4G    [note: 'Mạng di động 4G (tự khóa fixed_line_type = NOT_APPLICABLE, DL-043)']
+  MOBILE_5G    [note: 'Mạng di động 5G (tự khóa fixed_line_type = NOT_APPLICABLE, DL-043)']
+  WIFI         [note: 'Kết nối không dây Wi-Fi']
+  ETHERNET_LAN [note: 'Kết nối dây mạng Ethernet / LAN']
+  OTHER        [note: 'Phương thức kết nối khác']
+  UNKNOWN      [note: 'Không rõ / dữ liệu seed thiếu phương thức kết nối']
+}
+
+Enum fixed_line_type_enum {
+  FTTH           [note: 'Cáp quang trực tiếp tới hộ gia đình / văn phòng']
+  OTHER_FIXED    [note: 'Đường truyền cố định loại khác']
+  UNKNOWN        [note: 'Không rõ loại đường truyền cố định']
+  NOT_APPLICABLE [note: 'Không áp dụng (bắt buộc khi connection_type là MOBILE_4G hoặc MOBILE_5G)']
+}
+
+Enum location_type_enum {
+  GPS    [note: 'Người dùng cấp GPS -> Client mã hóa bằng h3-js gửi h3_index Res 9 (~175 m), Backend suy ward_code (DL-055)']
+  MANUAL [note: 'Người dùng chọn thủ công 3 bước bắt buộc: province_code -> ward_code -> chạm ô lục giác h3_index Res 9 trên bản đồ WU-M03 (DL-055)']
+  NONE   [note: 'Người dùng từ chối chia sẻ vị trí (h3_index/province_code/ward_code = NULL, không hiển thị lên bản đồ)']
+}
+
+Enum bandwidth_metric_status_enum {
+  OK      [note: 'Đo thành công và nhỏ hơn ngưỡng chạm trần CAPPED']
+  CAPPED  [note: 'Đạt >= 95% bandwidth_cap_mbps của máy chủ đo — loại khỏi ngưỡng 5 & TB mặc định']
+  FAILED  [note: 'Pha đo thất bại / lỗi kết nối']
+  NOT_RUN [note: 'Chưa chạy pha đo này (phiên gián đoạn trước khi tới pha)']
+}
+
+Enum latency_metric_status_enum {
+  OK      [note: 'Đo thành công']
+  FAILED  [note: 'Pha đo thất bại / lỗi kết nối']
+  NOT_RUN [note: 'Chưa chạy pha đo này']
+}
+
+Enum validation_status_enum {
+  VALID   [note: 'Bản ghi hợp lệ, được tham gia thống kê và hiển thị bản đồ']
+  FLAGGED [note: 'Bản ghi nghi vấn trùng lặp/bất thường do Backend gắn cờ chờ Admin duyệt (ẩn với Web User)']
+  INVALID [note: 'Admin đánh dấu không hợp lệ (loại khỏi thống kê, giữ nguyên dữ liệu gốc)']
+}
+
+Enum config_value_type_enum {
+  STRING  [note: 'Chuỗi ký tự (vd: DEMO, v1)']
+  INTEGER [note: 'Số nguyên (vd: 5, 30, 60)']
+  DECIMAL [note: 'Số thập phân (vd: 0.95)']
+  BOOLEAN [note: 'Giá trị đúng/sai']
+  JSON    [note: 'Chuỗi JSON cấu trúc (vd: anomaly_rules)']
+}
+
+// ============================================================================
+// PHÂN HỆ HUY — 7 BẢNG CỐT LÕI (ĐO KIỂM, ĐỊA LÝ, KHẢO SÁT)
+// ============================================================================
+
+Table speedtest_servers {
+  id                      bigserial     [pk, increment, note: 'Khóa chính tự tăng']
+  code                    varchar(50)   [not null, unique, note: 'Mã định danh máy chủ đo (vd: vn-hcm-01)']
+  name                    varchar(120)  [not null, note: 'Tên hiển thị máy chủ LibreSpeed']
+  base_url                varchar(255)  [not null, note: 'URL HTTPS gốc của máy chủ đo (vd: https://speed.netsurvey.vn)']
+  region_name             varchar(100)  [not null, note: 'Khu vực đặt máy chủ (vd: TP. Hồ Chí Minh)']
+  bandwidth_cap_mbps      numeric(8,2)  [not null, default: 100.00, note: 'Trần băng thông cổng mạng (Mbps) dùng tính ngưỡng CAPPED 95% (DL-022)']
+  max_concurrent_override integer       [null, note: '[CONFIRMED - DL-046] Ghi đè giới hạn phiên đồng thời riêng từng node nếu triển khai nhiều VPS; NULL sẽ dùng system_configs']
+  is_active               boolean       [not null, default: true, note: 'Trạng thái sẵn sàng cấp phát cho Web User']
+  created_at              timestamptz   [not null, default: `now()`]
+  updated_at              timestamptz   [not null, default: `now()`]
+
+  indexes {
+    is_active [name: 'idx_speedtest_servers_active']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED]
+    Quản lý danh sách máy chủ đo LibreSpeed tự host.
+    PoC triển khai 1 VPS (bandwidth_cap_mbps = 100.00), thiết kế sẵn nhiều dòng để mở rộng nhiều node đo.
+    CHECK constraints (PostgreSQL):
+    - chk_servers_cap_positive: bandwidth_cap_mbps > 0
+    - chk_servers_concurrent_positive: max_concurrent_override IS NULL OR max_concurrent_override > 0
+  '''
+}
+
+Table administrative_units {
+  code          varchar(20)                     [pk, note: 'Mã đơn vị hành chính chuẩn nhà nước (province_code hoặc ward_code)']
+  parent_code   varchar(20)                     [null, ref: > administrative_units.code, note: 'Mã Tỉnh/Thành cha (NULL nếu unit_level = PROVINCE; NOT NULL nếu WARD)']
+  unit_level    admin_unit_level_enum           [not null, note: 'Cấp hành chính 2 cấp: PROVINCE (34 Tỉnh/Thành) hoặc WARD (Phường/Xã/Đặc khu)']
+  name          varchar(120)                    [not null, note: 'Tên ngắn gọn hiển thị (vd: Sài Gòn, Hồ Chí Minh)']
+  full_name     varchar(160)                    [not null, note: 'Tên đầy đủ (vd: Phường Sài Gòn, TP. Hồ Chí Minh)']
+  centroid_geom "geometry(Point, 4326)"         [null, note: 'Tọa độ tâm đơn vị hành chính phục vụ điều hướng bản đồ (cho phép NULL)']
+  boundary_geom "geometry(MultiPolygon, 4326)"  [null, note: 'Đa giác ranh giới từ OSM Việt Nam đã simplify — CHO PHÉP NULL theo DL-021']
+  is_active     boolean                         [not null, default: true]
+  created_at    timestamptz                     [not null, default: `now()`]
+  updated_at    timestamptz                     [not null, default: `now()`]
+
+  indexes {
+    (unit_level, parent_code) [name: 'idx_admin_units_level_parent']
+    boundary_geom             [type: gist, name: 'idx_admin_units_boundary_gist']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED]
+    Danh mục đơn vị hành chính 2 cấp toàn quốc (34 Tỉnh/Thành phố -> Phường/Xã mới).
+    Đã loại bỏ cấp Khu phố/Thôn/Ấp (DL-020).
+    Dùng cho: Dropdown 2 cấp, lớp bản đồ Phường/Xã, và truy vấn PostGIS ST_Contains từ tâm ô Uber H3 Res 9 -> ward_code (fallback ST_DWithin ~500m).
+    CHECK constraints (PostgreSQL):
+    - chk_admin_units_hierarchy: (unit_level = 'PROVINCE' AND parent_code IS NULL) OR (unit_level = 'WARD' AND parent_code IS NOT NULL)
+  '''
+}
+
+Table measurement_sessions {
+  id                uuid                [pk, default: `gen_random_uuid()`, note: 'Mã phiên đo ẩn danh (UUID v4)']
+  device_token_hash char(64)            [not null, note: 'Băm SHA-256 của Anonymous Device Token trong HttpOnly Cookie (phục vụ rate limit thiết bị & chống trùng)']
+  ip_hash           char(64)            [not null, note: 'Băm SHA-256(IP + secret_salt) — TUYỆT ĐỐI không lưu IP thô (DL-014)']
+  server_id         bigint              [not null, ref: > speedtest_servers.id, note: 'Máy chủ LibreSpeed được phân công cho phiên đo']
+  consent_version   varchar(20)         [not null, note: 'Phiên bản chính sách quyền riêng tư người dùng đã đồng ý (vd: v1)']
+  status            session_status_enum [not null, default: 'ISSUED', note: '6 trạng thái vòng đời: ISSUED, QUEUED, RUNNING, COMPLETED, PARTIAL, EXPIRED (DL-019)']
+  user_agent        varchar(512)        [null, note: 'Chuỗi User-Agent trình duyệt phục vụ phân tích kỹ thuật (BR-09)']
+  device_type       device_type_enum    [not null, default: 'OTHER', note: 'Phân loại thiết bị suy từ User-Agent (MOBILE/DESKTOP/TABLET/OTHER)']
+  issued_at         timestamptz         [not null, default: `now()`, note: 'Thời điểm Backend cấp phát phiên đo']
+  queued_at         timestamptz         [null, note: 'Thời điểm phiên bước vào hàng chờ QUEUED (X7); dùng kiểm tra queue_timeout 60s']
+  started_at        timestamptz         [null, note: 'Thời điểm phiên được cấp slot RUNNING bắt đầu đo']
+  lease_expires_at  timestamptz         [null, note: 'Hạn giữ chỗ slot RUNNING (started_at + 90s theo DL-037) để tự giải phóng nếu đóng tab']
+  expires_at        timestamptz         [not null, note: 'Thời hạn phiên đo cố định 10 phút kể từ issued_at (Câu 61, X4)']
+  completed_at      timestamptz         [null, note: 'Thời điểm phiên chuyển sang COMPLETED, PARTIAL hoặc EXPIRED']
+
+  indexes {
+    (device_token_hash, issued_at) [name: 'idx_sessions_device_issued']
+    (ip_hash, issued_at)           [name: 'idx_sessions_ip_issued']
+    (server_id, status)            [name: 'idx_sessions_server_status']
+    (status, expires_at)           [name: 'idx_sessions_status_expires']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED]
+    Quản lý vòng đời phiên đo 10 phút, hàng chờ QUEUED (X7), slot RUNNING (lease 90s) và dữ liệu đếm Rate Limiting (Sliding Window 60p & giới hạn ngày).
+    CHECK constraints (PostgreSQL):
+    - chk_sessions_expires_after_issued: expires_at > issued_at
+    - chk_sessions_lease_after_started: lease_expires_at IS NULL OR (started_at IS NOT NULL AND lease_expires_at >= started_at)
+  '''
+}
+
+Table measurements {
+  id                        bigserial                     [pk, increment, note: 'Khóa chính tự tăng']
+  session_id                uuid                          [null, unique, ref: - measurement_sessions.id, note: 'Quan hệ 1-0..1 với phiên đo (NULL cho dữ liệu nạp sẵn SIMULATED/PUBLIC)']
+  server_id                 bigint                        [null, ref: > speedtest_servers.id, note: 'Máy chủ LibreSpeed thực hiện đo (NOT NULL khi source = REAL; có thể NULL cho seed ngoại lai)']
+  source                    data_source_enum              [not null, default: 'REAL', note: 'Nguồn dữ liệu gốc (3 nguồn theo DL-048): REAL, SIMULATED, PUBLIC (người dùng thật luôn REAL)']
+
+  // Thông tin kết nối bắt buộc khai báo trước khi đo (DL-015, DL-016, DL-038, DL-043)
+  isp                       isp_enum                      [not null, default: 'UNKNOWN', note: 'Nhà mạng người dùng khai báo trước khi đo']
+  isp_other_name            varchar(50)                   [null, note: 'Tên nhà mạng nhập tay khi isp = OTHER (2-50 ký tự đã trim/whitelist, NULL nếu khác, DL-038)']
+  connection_type           connection_type_enum          [not null, default: 'UNKNOWN', note: 'Phương thức kết nối (4G/5G/Wi-Fi/Ethernet/Khác/Không rõ)']
+  fixed_line_type           fixed_line_type_enum          [not null, default: 'UNKNOWN', note: 'Loại đường truyền cố định (bắt buộc NOT_APPLICABLE khi 4G/5G, DL-043)']
+
+  // Vị trí ẩn danh 3 trường hợp — TUYỆT ĐỐI không lưu GPS lat/lng gốc (DL-014, DL-020, DL-055)
+  location_type             location_type_enum            [not null, note: 'GPS (H3 Res 9 từ thiết bị), MANUAL (chọn 3 bước Tỉnh-Phường-ô H3 Res 9 trên bản đồ), hoặc NONE (không vị trí)']
+  h3_index                  char(15)                      [null, note: 'Mã ô lục giác Uber H3 Resolution 9 (15 ký tự hex, cạnh ~175 m, regex ^89[0-9a-f]{13}$) từ Client; NOT NULL khi GPS hoặc MANUAL (DL-055)']
+  province_code             varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Tỉnh/Thành (34 tỉnh mới): từ chọn thủ công 3 bước hoặc suy từ ward_code của tâm ô H3']
+  ward_code                 varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Phường/Xã: bắt buộc khi MANUAL; Backend tính từ tâm ô H3 khi GPS (fallback ST_DWithin ~500m)']
+
+  // 4 chỉ số đo & 4 cột trạng thái riêng theo thứ tự Ping -> Jitter -> Download -> Upload (DL-017, DL-022)
+  ping_ms                   numeric(8,2)                  [null, note: 'Độ trễ Ping (ms); NULL nếu FAILED hoặc NOT_RUN']
+  ping_status               latency_metric_status_enum    [not null, default: 'NOT_RUN', note: 'Trạng thái riêng chỉ số Ping']
+  jitter_ms                 numeric(8,2)                  [null, note: 'Độ biến động Jitter (ms); NULL nếu FAILED hoặc NOT_RUN']
+  jitter_status             latency_metric_status_enum    [not null, default: 'NOT_RUN', note: 'Trạng thái riêng chỉ số Jitter']
+  download_mbps             numeric(10,2)                 [null, note: 'Tốc độ Download (Mbps); NULL nếu FAILED hoặc NOT_RUN']
+  download_status           bandwidth_metric_status_enum  [not null, default: 'NOT_RUN', note: 'Trạng thái riêng Download (gồm CAPPED do Backend đánh giá >= 95% trần)']
+  upload_mbps               numeric(10,2)                 [null, note: 'Tốc độ Upload (Mbps); NULL nếu FAILED hoặc NOT_RUN']
+  upload_status             bandwidth_metric_status_enum  [not null, default: 'NOT_RUN', note: 'Trạng thái riêng Upload (gồm CAPPED do Backend đánh giá >= 95% trần)']
+
+  // Cờ phục vụ ngưỡng 5 phiên & Kiểm duyệt (DL-023, DL-031, DL-044)
+  is_complete_for_threshold boolean                       [not null, default: false, note: 'TRUE chỉ khi đủ 4 chỉ số đều ở trạng thái OK (loại PARTIAL, loại cả Download CAPPED & Upload CAPPED theo MP 4.8)']
+  validation_status         validation_status_enum        [not null, default: 'VALID', note: 'Trạng thái kiểm duyệt tổng thể (VALID / FLAGGED / INVALID); cờ FLAGGED ẩn với Web User']
+  flag_reason               varchar(255)                  [null, note: '[CONFIRMED - DL-046] Lý do hệ thống tự động gắn cờ FLAGGED (vd: DUPLICATE_10M, ANOMALY_PING_LT_1MS, ANOMALY_OVER_CAP); ẩn với Web User']
+
+  measured_at               timestamptz                   [not null, default: `now()`, note: 'Thời điểm thực hiện phép đo (dùng lọc khoảng thời gian 30 ngày mặc định)']
+  created_at                timestamptz                   [not null, default: `now()`]
+  updated_at                timestamptz                   [not null, default: `now()`]
+
+  indexes {
+    (source, validation_status, h3_index, measured_at)                   [name: 'idx_meas_map_h3']
+    (source, validation_status, ward_code, measured_at)                  [name: 'idx_meas_map_ward']
+    (validation_status, ward_code, measured_at)                          [name: 'idx_meas_admin_ranking']
+    (validation_status, h3_index, measured_at)                           [name: 'idx_meas_admin_h3_ranking']
+    (isp, connection_type, measured_at)                                  [name: 'idx_meas_filter_conn']
+    (validation_status, source, measured_at)                             [name: 'idx_meas_admin_list']
+    measured_at                                                          [name: 'idx_meas_measured_at']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED]
+    Lưu toàn bộ kết quả đo của cả 3 nguồn (REAL, SIMULATED, PUBLIC — nguồn VNPT đã loại theo DL-048).
+    KHÔNG xóa cứng bản ghi (Admin chỉ cập nhật validation_status và ghi moderation_logs).
+    CHECK constraints (PostgreSQL):
+    - chk_meas_real_has_session: (source <> 'REAL') OR (session_id IS NOT NULL AND server_id IS NOT NULL)
+    - chk_meas_isp_other: (isp = 'OTHER' AND isp_other_name IS NOT NULL AND char_length(btrim(isp_other_name)) BETWEEN 2 AND 50) OR (isp <> 'OTHER' AND isp_other_name IS NULL)
+    - chk_meas_mobile_fixed_line: (connection_type NOT IN ('MOBILE_4G', 'MOBILE_5G')) OR (fixed_line_type = 'NOT_APPLICABLE')
+    - chk_meas_location_consistency:
+        (location_type = 'GPS' AND h3_index IS NOT NULL AND h3_index ~ '^89[0-9a-f]{13}$')
+        OR (location_type = 'MANUAL' AND h3_index IS NOT NULL AND h3_index ~ '^89[0-9a-f]{13}$' AND province_code IS NOT NULL AND ward_code IS NOT NULL)
+        OR (location_type = 'NONE' AND h3_index IS NULL AND province_code IS NULL AND ward_code IS NULL)
+    - chk_meas_at_least_one_metric: ping_status IN ('OK') OR jitter_status IN ('OK') OR download_status IN ('OK', 'CAPPED') OR upload_status IN ('OK', 'CAPPED')
+    - chk_meas_metric_non_negative: (ping_ms IS NULL OR ping_ms >= 0) AND (jitter_ms IS NULL OR jitter_ms >= 0) AND (download_mbps IS NULL OR download_mbps >= 0) AND (upload_mbps IS NULL OR upload_mbps >= 0)
+    - chk_meas_metric_value_status_sync:
+        ((ping_status = 'OK') = (ping_ms IS NOT NULL))
+        AND ((jitter_status = 'OK') = (jitter_ms IS NOT NULL))
+        AND ((download_status IN ('OK', 'CAPPED')) = (download_mbps IS NOT NULL))
+        AND ((upload_status IN ('OK', 'CAPPED')) = (upload_mbps IS NOT NULL))
+    - chk_meas_threshold_flag: is_complete_for_threshold = (ping_status = 'OK' AND jitter_status = 'OK' AND download_status = 'OK' AND upload_status = 'OK')
+  '''
+}
+
+Table surveys {
+  id                  bigserial   [pk, increment, note: 'Khóa chính tự tăng']
+  measurement_id      bigint      [not null, unique, ref: - measurements.id, note: 'Quan hệ 1-0..1 với kết quả đo (ON DELETE RESTRICT, mỗi bản ghi đo tối đa 1 phiếu khảo sát)']
+  session_id          uuid        [null, unique, ref: - measurement_sessions.id, note: 'Quan hệ 1-0..1 với phiên đo (NOT NULL khi nộp từ Web User trong hạn 10 phút; NULL nếu dữ liệu seed)']
+  satisfaction_rating smallint    [not null, note: 'Mức độ hài lòng bắt buộc 1-5 sao (DL-027)']
+  submitted_at        timestamptz [not null, default: `now()`, note: 'Thời điểm nộp phiếu khảo sát (bắt buộc <= measurement_sessions.expires_at theo X4)']
+
+  indexes {
+    submitted_at [name: 'idx_surveys_submitted_at']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED]
+    Phiếu khảo sát trải nghiệm tùy chọn gắn 1-0..1 với phiên đo / kết quả đo.
+    KHÔNG có ô văn bản tự do (DL-027). Hoạt động bị ảnh hưởng lưu qua quan hệ N-N (affected_activities & survey_affected_activities).
+    Quy tắc X3 (chọn >= 1 hoạt động) và loại trừ NO_ISSUE được enforce ở tầng nghiệp vụ/transaction khi lưu cùng survey_affected_activities.
+    CHECK constraints (PostgreSQL):
+    - chk_surveys_rating_range: satisfaction_rating BETWEEN 1 AND 5
+  '''
+}
+
+Table affected_activities {
+  id              smallint     [pk, note: 'Khóa chính cố định 1..7 cho 7 hoạt động đã chốt (DL-036)']
+  code            varchar(32)  [not null, unique, note: 'Mã chuẩn: WEB_BROWSING, VIDEO_STREAMING, VIDEO_CALL_MEETING, ONLINE_GAMING, FILE_UPLOAD, OTHER, NO_ISSUE']
+  display_name_vi varchar(100) [not null, note: 'Tên hiển thị Tiếng Việt trên Web User và Báo cáo Admin']
+  is_exclusive    boolean      [not null, default: false, note: 'TRUE chỉ cho NO_ISSUE (Không gặp vấn đề — loại trừ 6 lựa chọn còn lại)']
+  display_order   smallint     [not null, unique, note: 'Thứ tự hiển thị cố định 1..7 trên giao diện']
+  is_active       boolean      [not null, default: true, note: 'Trạng thái kích hoạt danh mục']
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED - DL-036]
+    Danh mục chuẩn 7 hoạt động bị ảnh hưởng đã được duyệt cuối Giai đoạn 0:
+    1. WEB_BROWSING — Truy cập web và ứng dụng (is_exclusive = false)
+    2. VIDEO_STREAMING — Xem video trực tuyến (is_exclusive = false)
+    3. VIDEO_CALL_MEETING — Họp / Học & gọi video trực tuyến (is_exclusive = false)
+    4. ONLINE_GAMING — Chơi game trực tuyến (is_exclusive = false)
+    5. FILE_UPLOAD — Tải lên / Gửi tệp tin (is_exclusive = false)
+    6. OTHER — Hoạt động khác (is_exclusive = false)
+    7. NO_ISSUE — Không gặp vấn đề (is_exclusive = true)
+  '''
+}
+
+Table survey_affected_activities {
+  survey_id   bigint      [pk, ref: > surveys.id, note: 'FK tới surveys.id (ON DELETE CASCADE)']
+  activity_id smallint    [pk, ref: > affected_activities.id, note: 'FK tới affected_activities.id (ON DELETE RESTRICT)']
+  created_at  timestamptz [not null, default: `now()`]
+
+  indexes {
+    activity_id [name: 'idx_survey_activities_activity_id']
+  }
+
+  Note: '''
+    [Phân công: Huy] [CONFIRMED - DL-028]
+    Bảng liên kết nhiều-nhiều (N-N) thay thế hoàn toàn JSON cho danh sách hoạt động khảo sát.
+    Khóa chính phức hợp (survey_id, activity_id) ngăn trùng lặp hoạt động trong cùng 1 phiếu.
+    Logic tầng Backend đảm bảo: mỗi survey có >= 1 bản ghi (X3), và nếu có activity is_exclusive = true (NO_ISSUE) thì tổng số bản ghi cho survey đó bắt buộc = 1.
+  '''
+}
+
+// ============================================================================
+// PHÂN HỆ SƠN — 3 BẢNG QUẢN TRỊ (ADMIN, KIỂM DUYỆT, CẤU HÌNH HỆ THỐNG)
+// ============================================================================
+
+Table admins {
+  id            bigserial    [pk, increment, note: 'Khóa chính tự tăng']
+  username      varchar(50)  [not null, unique, note: 'Tên đăng nhập duy nhất của quản trị viên']
+  password_hash varchar(255) [not null, note: 'Mật khẩu đã băm an toàn (BCrypt/Argon2)']
+  full_name     varchar(100) [not null, note: 'Họ tên hiển thị quản trị viên']
+  is_active     boolean      [not null, default: true, note: 'Trạng thái hoạt động (khóa/mở khóa tài khoản Admin)']
+  created_by    bigint       [null, ref: > admins.id, note: 'Admin đã tạo tài khoản này (NULL cho Admin đầu tiên khởi tạo qua cấu hình deploy — Câu 76)']
+  last_login_at timestamptz  [null, note: 'Thời điểm đăng nhập gần nhất']
+  created_at    timestamptz  [not null, default: `now()`]
+  updated_at    timestamptz  [not null, default: `now()`]
+
+  indexes {
+    is_active [name: 'idx_admins_active']
+  }
+
+  Note: '''
+    [Phân công: Sơn] [CONFIRMED - DL-002, DL-032]
+    Tài khoản quản trị 1 cấp duy nhất (mọi tài khoản Admin có cùng quyền).
+    Không có đăng ký công khai, không quên mật khẩu qua email, không 2FA (Out-of-Scope).
+    Logic Backend đảm bảo Admin không thể tự khóa chính mình hoặc khóa tài khoản hoạt động cuối cùng.
+  '''
+}
+
+Table moderation_logs {
+  id              bigserial              [pk, increment, note: 'Khóa chính tự tăng']
+  measurement_id  bigint                 [not null, ref: > measurements.id, note: 'Bản ghi kết quả đo được kiểm duyệt (ON DELETE RESTRICT)']
+  admin_id        bigint                 [not null, ref: > admins.id, note: 'Quản trị viên thực hiện thao tác kiểm duyệt']
+  previous_status validation_status_enum [not null, note: 'Trạng thái validation_status trước khi kiểm duyệt']
+  new_status      validation_status_enum [not null, note: 'Trạng thái validation_status sau khi kiểm duyệt (VALID, FLAGGED hoặc INVALID — hỗ trợ Duyệt, Bỏ duyệt VALID -> FLAGGED và Đánh dấu loại)']
+  reason          varchar(500)           [not null, note: 'Lý do bắt buộc khi đánh dấu không hợp lệ hoặc hoàn tác kiểm duyệt']
+  created_at      timestamptz            [not null, default: `now()`, note: 'Thời điểm thực hiện kiểm duyệt (chỉ ghi thêm — append-only)']
+
+  indexes {
+    (measurement_id, created_at) [name: 'idx_mod_logs_measurement_time']
+    (admin_id, created_at)       [name: 'idx_mod_logs_admin_time']
+  }
+
+  Note: '''
+    [Phân công: Sơn] [CONFIRMED - DL-032]
+    Lưu lịch sử mọi thao tác kiểm duyệt dữ liệu đo của Admin (chỉ thêm mới, không sửa/xóa).
+    Cách A (giữ 10 bảng / 96 cột): trạng thái "Hợp lệ từ đầu" (VALID chưa từng qua moderation_logs) vs "Đã duyệt bởi Admin" (VALID có bản ghi trong moderation_logs) và luồng "Bỏ duyệt (VALID -> FLAGGED)" suy trực tiếp từ bảng này.
+    CHECK constraints (PostgreSQL):
+    - chk_mod_logs_status_changed: previous_status <> new_status
+    - chk_mod_logs_reason_nonempty: char_length(btrim(reason)) >= 3
+  '''
+}
+
+Table system_configs {
+  config_key   varchar(64)            [pk, note: 'Khóa cấu hình duy nhất (16 khóa mặc định: system_mode, capped_threshold_ratio, Rate Limit DEMO, anomaly_rules...)']
+  config_value varchar(500)           [not null, note: 'Giá trị cấu hình hiện hành dạng chuỗi (parse theo value_type)']
+  value_type   config_value_type_enum [not null, note: 'Kiểu dữ liệu của cấu hình để Backend parse & validate']
+  description  varchar(300)           [not null, note: 'Mô tả ý nghĩa tham số cấu hình hiển thị trên giao diện Web Admin']
+  updated_by   bigint                 [null, ref: > admins.id, note: 'Admin chỉnh sửa gần nhất (NULL khi khởi tạo seed mặc định — DL-045)']
+  updated_at   timestamptz            [not null, default: `now()`, note: 'Thời điểm cập nhật cấu hình gần nhất (DL-045)']
+
+  Note: '''
+    [Phân công: Sơn] [CONFIRMED - DL-025, DL-037, DL-045]
+    Lưu toàn bộ 16 khóa cấu hình động của hệ thống (không hard-code trong mã nguồn).
+    Theo DL-045: lưu trực tiếp updated_by + updated_at tại bảng này, KHÔNG tạo bảng config_change_logs riêng.
+    Các khóa khởi tạo mặc định gồm (đã bỏ 7 khóa prod_* ở giai đoạn PoC):
+    - system_mode = DEMO (STRING — cố định chỉ đọc ở PoC)
+    - min_sample_threshold = 5 (INTEGER)
+    - capped_threshold_ratio = 0.95 (DECIMAL)
+    - consent_version = v1 (STRING)
+    - session_ttl_minutes = 10 (INTEGER)
+    - demo_cooldown_seconds = 15 (INTEGER)
+    - demo_device_hourly_limit = 20 (INTEGER)
+    - demo_ip_hourly_limit = 60 (INTEGER)
+    - demo_device_daily_limit = 60 (INTEGER)
+    - demo_max_concurrent_sessions = 3 (INTEGER)
+    - demo_max_queue_size = 20 (INTEGER)
+    - demo_soft_lockout_minutes = 5 (INTEGER)
+    - queue_timeout_seconds = 60 | queue_poll_interval_seconds = 3 | running_lease_seconds = 90 (INTEGER)
+    - anomaly_rules = {"min_ping_ms":1.0,"max_speed_mult":1.2,"zero_jitter_streak":3,"max_ping_ms":1500,"max_jitter_ms":500,"jitter_ping_min_ms":5.0,"max_jitter_ping_ratio":2.0,"max_4g_dl_mbps":300,"min_4g_ping_ms":8.0,"ul_asym_min_mbps":20,"max_ul_dl_ratio":5.0,"dup_window_min":10,"dup_eps":0.1,"burst_window_min":15,"burst_devices":5,"burst_samples":10,"bot_min_runs":5,"bot_std_sec":2.0,"outlier_min_n":10,"outlier_z":3.0} (JSON - 11 quy tắc DL-051)
+  '''
+}
+
+// ============================================================================
+// TABLE GROUPS (Phân nhóm trực quan trên dbdiagram.io theo phân công Huy / Sơn)
+// ============================================================================
+
+TableGroup huy_measurement_and_geo [color: #0c7eb4] {
+  speedtest_servers
+  administrative_units
+  measurement_sessions
+  measurements
+  surveys
+  affected_activities
+  survey_affected_activities
+}
+
+TableGroup son_admin_and_governance [color: #e99a28] {
+  admins
+  moderation_logs
+  system_configs
+}

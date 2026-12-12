@@ -1,0 +1,496 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="NetSurvey-SharedERD-Generator" version="24.7.0">
+  <diagram id="net-survey-erd-v2" name="Net Survey ERD — 10 Bảng &amp; 12 ENUM (Chốt GĐ2 12/12/2026)">
+    <mxGraphModel dx="2720" dy="1840" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2720" pageHeight="1840" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title_banner" value="&lt;b style=&quot;font-size:16px;color:#0F293A;&quot;&gt;NET SURVEY (ĐỀ TÀI N2.3) — SƠ ĐỒ ERD CƠ SỞ DỮ LIỆU DÙNG CHUNG&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:12px;color:#4A6572;&quot;&gt;PostgreSQL 16+ &amp; PostGIS 3+  |  &lt;b&gt;10 Bảng lõi · 96 Cột · 14 Khóa ngoại · 12 ENUM&lt;/b&gt;  |  Đồng bộ &lt;b&gt;DL-001–DL-055 &amp; Chốt GĐ2 (12/12/2026)&lt;/b&gt;: 3 nguồn dữ liệu (REAL, SIMULATED, PUBLIC) · Không lưu IP thô &amp; GPS gốc&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0c7eb4;strokeWidth=2;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="2660" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_huy_bg" value="&lt;b style=&quot;font-size:13px;color:#0c7eb4;&quot;&gt;PHÂN HỆ HUY — ĐO KIỂM, KHẢO SÁT &amp; ĐỊA LÝ (7 BẢNG · 74 CỘT)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F0F9FC;strokeColor=#0c7eb4;strokeWidth=1.8;dashed=1;dashPattern=8 4;verticalAlign=top;align=left;spacingTop=10;spacingLeft=16;" vertex="1" parent="1">
+          <mxGeometry x="20" y="108" width="1646" height="1160" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_son_bg" value="&lt;b style=&quot;font-size:13px;color:#B45309;&quot;&gt;PHÂN HỆ SƠN — QUẢN TRỊ, KIỂM DUYỆT &amp; CẤU HÌNH (3 BẢNG · 22 CỘT)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFBF2;strokeColor=#e99a28;strokeWidth=1.8;dashed=1;dashPattern=8 4;verticalAlign=top;align=left;spacingTop=10;spacingLeft=16;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="108" width="980" height="1160" as="geometry" />
+        </mxCell>
+        <mxCell id="box_db_rules" value="&lt;b style=&quot;font-size:12px;color:#0c7eb4;&quot;&gt;RÀNG BUỘC CỐT LÕI &amp; BẢO MẬT (CONFIRMED · DL-001–DL-055 · 12/12/2026)&lt;/b&gt;&lt;br/&gt;&lt;div style=&quot;text-align:left;font-size:11px;color:#0F293A;line-height:1.45;margin-top:8px;&quot;&gt;• &lt;b&gt;PII &amp; Uber H3 (DL-014/055):&lt;/b&gt; Chỉ lưu &lt;code&gt;ip_hash&lt;/code&gt; (SHA-256+salt) &amp; &lt;code&gt;h3_index&lt;/code&gt; Res 9 (15 hex, ~175 m); gom cụm động &lt;b&gt;Res 9 → 4&lt;/b&gt; trên Java &lt;code&gt;cellToParent()&lt;/code&gt;; không lưu IP thô / GPS &lt;code&gt;lat, lng&lt;/code&gt;.&lt;br/&gt;• &lt;b&gt;Ngưỡng 5 phiên (DL-023):&lt;/b&gt; &lt;code&gt;is_complete_for_threshold = true&lt;/code&gt; chỉ khi đủ 4 chỉ số &lt;code&gt;OK&lt;/code&gt; (loại &lt;code&gt;PARTIAL&lt;/code&gt;, loại Download &amp; Upload &lt;code&gt;CAPPED&lt;/code&gt;).&lt;br/&gt;• &lt;b&gt;3 Nguồn &amp; Cấu hình PoC:&lt;/b&gt; &lt;code&gt;REAL&lt;/code&gt;, &lt;code&gt;SIMULATED&lt;/code&gt; (5.000 phiên), &lt;code&gt;PUBLIC&lt;/code&gt; (Ookla 2026-Q3). &lt;code&gt;system_configs&lt;/code&gt; gồm &lt;b&gt;16 khóa&lt;/b&gt; (cố định &lt;code&gt;system_mode=DEMO&lt;/code&gt; chỉ đọc; bỏ 7 khóa &lt;code&gt;prod_*&lt;/code&gt;; &lt;code&gt;demo_max_concurrent_sessions=3&lt;/code&gt;).&lt;br/&gt;• &lt;b&gt;Khảo sát (DL-027/028):&lt;/b&gt; Quan hệ &lt;code&gt;1–0..1&lt;/code&gt; (&lt;code&gt;ON DELETE RESTRICT&lt;/code&gt;); 7 hoạt động lưu &lt;b&gt;N–N&lt;/b&gt; (không dùng JSON, không có ô free-text).&lt;br/&gt;• &lt;b&gt;Kiểm duyệt (Cách A):&lt;/b&gt; 4 nhóm / 11 quy tắc &lt;code&gt;FLAGGED&lt;/code&gt; trong &lt;code&gt;anomaly_rules&lt;/code&gt;; ghi vết append-only &lt;code&gt;moderation_logs&lt;/code&gt; (&lt;code&gt;VALID/FLAGGED/INVALID&lt;/code&gt; — hỗ trợ Bỏ duyệt &lt;code&gt;VALID → FLAGGED&lt;/code&gt;).&lt;br/&gt;• &lt;b&gt;Địa giới (DL-020/021/049):&lt;/b&gt; 2 cấp (34 Tỉnh/TP + 3.321 Phường/Xã PostGIS); &lt;code&gt;boundary_geom&lt;/code&gt; cho phép &lt;code&gt;NULL&lt;/code&gt; dự phòng.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.5;verticalAlign=top;align=left;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1170" y="636" width="450" height="368" as="geometry" />
+        </mxCell>
+        <mxCell id="box_legend" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;CHÚ GIẢI KÝ HIỆU SƠ ĐỒ ERD&lt;/b&gt;&lt;br/&gt;&lt;div style=&quot;text-align:left;font-size:11.5px;color:#0F293A;line-height:1.65;margin-top:8px;&quot;&gt;• &lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; Khóa chính (NOT NULL)  ·  &lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; Khóa ngoại  ·  &lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; Ràng buộc duy nhất (UNIQUE)  ·  &lt;font color=&quot;#94A3B8&quot;&gt;&lt;b&gt;?&lt;/b&gt;&lt;/font&gt; Cho phép &lt;code&gt;NULL&lt;/code&gt; (Nullable)&lt;br/&gt;• &lt;span style=&quot;background:#0c7eb4;color:#fff;padding:1px 7px;&quot;&gt;Xanh dương&lt;/span&gt; &lt;b&gt;7 bảng thuộc phân hệ Huy&lt;/b&gt; (74 cột — Đo kiểm, Khảo sát, Địa lý, Máy chủ đo)&lt;br/&gt;• &lt;span style=&quot;background:#e99a28;color:#0F293A;padding:1px 7px;&quot;&gt;Hổ phách&lt;/span&gt; &lt;b&gt;3 bảng thuộc phân hệ Sơn&lt;/b&gt; (22 cột — Tài khoản Admin, Kiểm duyệt, Cấu hình hệ thống)&lt;br/&gt;• &lt;b&gt;Ký hiệu Crow's Foot:&lt;/b&gt; &lt;code&gt;o|——|&lt;/code&gt; Quan hệ &lt;b&gt;1 – 0..1&lt;/b&gt;  ·  &lt;code&gt;&gt;——|&lt;/code&gt; Quan hệ &lt;b&gt;N – 1&lt;/b&gt;  ·  &lt;code&gt;ON DELETE RESTRICT&lt;/code&gt; trên &lt;code&gt;surveys.measurement_id&lt;/code&gt; để bảo vệ phiếu khảo sát.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#e99a28;strokeWidth=1.5;verticalAlign=top;align=left;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="690" width="850" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_measurement_sessions" value="measurement_sessions [HUY] (14)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="100" y="168" width="360" height="370" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;uuid&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="34" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_device_token_hash" value="device_token_hash : &lt;font color=&quot;#4A6572&quot;&gt;char(64)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="58" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_ip_hash" value="ip_hash : &lt;font color=&quot;#4A6572&quot;&gt;char(64)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="82" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_server_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; server_id : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="106" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_consent_version" value="consent_version : &lt;font color=&quot;#4A6572&quot;&gt;varchar(20)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="130" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_status" value="status : &lt;font color=&quot;#4A6572&quot;&gt;session_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="154" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_user_agent" value="user_agent &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(512)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="178" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_device_type" value="device_type : &lt;font color=&quot;#4A6572&quot;&gt;device_type_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="202" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_issued_at" value="issued_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="226" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_queued_at" value="queued_at &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="250" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_started_at" value="started_at &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="274" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_lease_expires_at" value="lease_expires_at &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="298" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_expires_at" value="expires_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="322" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurement_sessions_completed_at" value="completed_at &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurement_sessions">
+          <mxGeometry y="346" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_speedtest_servers" value="speedtest_servers [HUY] (10)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="100" y="588" width="360" height="274" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigserial&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="34" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_code" value="&lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; code : &lt;font color=&quot;#4A6572&quot;&gt;varchar(50)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="58" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_name" value="name : &lt;font color=&quot;#4A6572&quot;&gt;varchar(120)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="82" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_base_url" value="base_url : &lt;font color=&quot;#4A6572&quot;&gt;varchar(255)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="106" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_region_name" value="region_name : &lt;font color=&quot;#4A6572&quot;&gt;varchar(100)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="130" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_bandwidth_cap_mbps" value="bandwidth_cap_mbps : &lt;font color=&quot;#4A6572&quot;&gt;numeric(8,2)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="154" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_max_concurrent_override" value="max_concurrent_override &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;integer&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="178" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_is_active" value="is_active : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="202" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="226" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_speedtest_servers_updated_at" value="updated_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_speedtest_servers">
+          <mxGeometry y="250" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_surveys" value="surveys [HUY] (5)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="100" y="910" width="360" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="col_surveys_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigserial&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_surveys">
+          <mxGeometry y="34" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_surveys_measurement_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; &lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; measurement_id : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_surveys">
+          <mxGeometry y="58" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_surveys_session_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; &lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; session_id &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;uuid&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_surveys">
+          <mxGeometry y="82" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_surveys_satisfaction_rating" value="satisfaction_rating : &lt;font color=&quot;#4A6572&quot;&gt;smallint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_surveys">
+          <mxGeometry y="106" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_surveys_submitted_at" value="submitted_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_surveys">
+          <mxGeometry y="130" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_survey_affected_activities" value="survey_affected_activities [HUY] (3)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="100" y="1114" width="360" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="col_survey_affected_activities_survey_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;survey_id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_survey_affected_activities">
+          <mxGeometry y="34" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_survey_affected_activities_activity_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;activity_id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;smallint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_survey_affected_activities">
+          <mxGeometry y="58" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_survey_affected_activities_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_survey_affected_activities">
+          <mxGeometry y="82" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_measurements" value="measurements [HUY] (26)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="610" y="168" width="410" height="658" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigserial&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="34" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_session_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; &lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; session_id &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;uuid&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="58" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_server_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; server_id &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="82" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_source" value="source : &lt;font color=&quot;#4A6572&quot;&gt;data_source_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="106" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_isp" value="isp : &lt;font color=&quot;#4A6572&quot;&gt;isp_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="130" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_isp_other_name" value="isp_other_name &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(50)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="154" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_connection_type" value="connection_type : &lt;font color=&quot;#4A6572&quot;&gt;connection_type_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="178" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_fixed_line_type" value="fixed_line_type : &lt;font color=&quot;#4A6572&quot;&gt;fixed_line_type_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="202" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_location_type" value="location_type : &lt;font color=&quot;#4A6572&quot;&gt;location_type_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="226" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_h3_index" value="h3_index &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;char(15)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="250" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_province_code" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; province_code &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(20)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="274" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_ward_code" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; ward_code &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(20)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="298" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_ping_ms" value="ping_ms &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;numeric(8,2)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="322" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_ping_status" value="ping_status : &lt;font color=&quot;#4A6572&quot;&gt;latency_metric_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="346" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_jitter_ms" value="jitter_ms &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;numeric(8,2)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="370" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_jitter_status" value="jitter_status : &lt;font color=&quot;#4A6572&quot;&gt;latency_metric_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="394" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_download_mbps" value="download_mbps &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;numeric(10,2)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="418" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_download_status" value="download_status : &lt;font color=&quot;#4A6572&quot;&gt;bandwidth_metric_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="442" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_upload_mbps" value="upload_mbps &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;numeric(10,2)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="466" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_upload_status" value="upload_status : &lt;font color=&quot;#4A6572&quot;&gt;bandwidth_metric_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="490" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_is_complete_for_threshold" value="is_complete_for_threshold : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="514" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_validation_status" value="validation_status : &lt;font color=&quot;#4A6572&quot;&gt;validation_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="538" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_flag_reason" value="flag_reason &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(255)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="562" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_measured_at" value="measured_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="586" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="610" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_measurements_updated_at" value="updated_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_measurements">
+          <mxGeometry y="634" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_affected_activities" value="affected_activities [HUY] (6)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="610" y="1020" width="410" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;smallint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="34" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_code" value="&lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; code : &lt;font color=&quot;#4A6572&quot;&gt;varchar(32)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="58" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_display_name_vi" value="display_name_vi : &lt;font color=&quot;#4A6572&quot;&gt;varchar(100)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="82" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_is_exclusive" value="is_exclusive : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="106" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_display_order" value="&lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; display_order : &lt;font color=&quot;#4A6572&quot;&gt;smallint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="130" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_affected_activities_is_active" value="is_active : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_affected_activities">
+          <mxGeometry y="154" width="410" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_administrative_units" value="administrative_units [HUY] (10)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#0c7eb4;fontColor=#FFFFFF;strokeColor=#096896;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1170" y="316" width="450" height="274" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_code" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;code&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(20)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="34" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_parent_code" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; parent_code &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(20)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="58" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_unit_level" value="unit_level : &lt;font color=&quot;#4A6572&quot;&gt;admin_unit_level_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="82" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_name" value="name : &lt;font color=&quot;#4A6572&quot;&gt;varchar(120)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="106" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_full_name" value="full_name : &lt;font color=&quot;#4A6572&quot;&gt;varchar(160)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="130" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_centroid_geom" value="centroid_geom &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;geometry(Point, 4326)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="154" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_boundary_geom" value="boundary_geom &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;geometry(MultiPolygon, 4326)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="178" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_is_active" value="is_active : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="202" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFFFF;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="226" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_administrative_units_updated_at" value="updated_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#F4F9F9;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_administrative_units">
+          <mxGeometry y="250" width="450" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_moderation_logs" value="moderation_logs [SƠN] (7)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#e99a28;fontColor=#0F293A;strokeColor=#b87414;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="168" width="380" height="202" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigserial&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="34" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_measurement_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; measurement_id : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="58" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_admin_id" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; admin_id : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="82" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_previous_status" value="previous_status : &lt;font color=&quot;#4A6572&quot;&gt;validation_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="106" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_new_status" value="new_status : &lt;font color=&quot;#4A6572&quot;&gt;validation_status_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="130" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_reason" value="reason : &lt;font color=&quot;#4A6572&quot;&gt;varchar(500)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="154" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_moderation_logs_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_moderation_logs">
+          <mxGeometry y="178" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_admins" value="admins [SƠN] (9)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#e99a28;fontColor=#0F293A;strokeColor=#b87414;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="2220" y="168" width="370" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_id" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;id&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigserial&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="34" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_username" value="&lt;font color=&quot;#6D28D9&quot;&gt;&lt;b&gt;[UQ]&lt;/b&gt;&lt;/font&gt; username : &lt;font color=&quot;#4A6572&quot;&gt;varchar(50)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="58" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_password_hash" value="password_hash : &lt;font color=&quot;#4A6572&quot;&gt;varchar(255)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="82" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_full_name" value="full_name : &lt;font color=&quot;#4A6572&quot;&gt;varchar(100)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="106" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_is_active" value="is_active : &lt;font color=&quot;#4A6572&quot;&gt;boolean&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="130" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_created_by" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; created_by &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="154" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_last_login_at" value="last_login_at &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="178" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_created_at" value="created_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="202" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_admins_updated_at" value="updated_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_admins">
+          <mxGeometry y="226" width="370" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_system_configs" value="system_configs [SƠN] (6)" style="shape=table;startSize=34;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;fillColor=#e99a28;fontColor=#0F293A;strokeColor=#b87414;strokeWidth=2;fontSize=12;rounded=0;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="450" width="380" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_config_key" value="&lt;font color=&quot;#B45309&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; &lt;b&gt;config_key&lt;/b&gt; : &lt;font color=&quot;#4A6572&quot;&gt;varchar(64)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="34" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_config_value" value="config_value : &lt;font color=&quot;#4A6572&quot;&gt;varchar(500)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="58" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_value_type" value="value_type : &lt;font color=&quot;#4A6572&quot;&gt;config_value_type_enum&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="82" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_description" value="description : &lt;font color=&quot;#4A6572&quot;&gt;varchar(300)&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="106" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_updated_by" value="&lt;font color=&quot;#0c7eb4&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; updated_by &lt;font color=&quot;#94A3B8&quot;&gt;?&lt;/font&gt; : &lt;font color=&quot;#4A6572&quot;&gt;bigint&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FFFDF5;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="130" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="col_system_configs_updated_at" value="updated_at : &lt;font color=&quot;#4A6572&quot;&gt;timestamptz&lt;/font&gt;" style="shape=partialRectangle;collapsible=0;dropTarget=0;pointerEvents=0;html=1;fillColor=#FEF7E0;top=0;left=0;bottom=0;right=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;align=left;spacingLeft=10;fontSize=11;fontColor=#0F293A;" vertex="1" parent="tbl_system_configs">
+          <mxGeometry y="154" width="380" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="fk_1" value="parent_code" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_administrative_units_parent_code" target="col_administrative_units_code">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1644" y="386" />
+              <mxPoint x="1644" y="362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_2" value="server_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_measurement_sessions_server_id" target="col_speedtest_servers_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="74" y="286" />
+              <mxPoint x="74" y="634" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_3" value="session_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERzeroToOne;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_measurements_session_id" target="col_measurement_sessions_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="238" />
+              <mxPoint x="505" y="214" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_4" value="server_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_measurements_server_id" target="col_speedtest_servers_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="534" y="262" />
+              <mxPoint x="534" y="634" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_5" value="province_code" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_measurements_province_code" target="col_administrative_units_code">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1072" y="454" />
+              <mxPoint x="1072" y="357" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_6" value="ward_code" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_measurements_ward_code" target="col_administrative_units_code">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1116" y="478" />
+              <mxPoint x="1116" y="367" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_7" value="measurement_id
+(RESTRICT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERzeroToOne;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_surveys_measurement_id" target="col_measurements_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="566" y="980" />
+              <mxPoint x="566" y="214" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_8" value="session_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERzeroToOne;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_surveys_session_id" target="col_measurement_sessions_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="46" y="1004" />
+              <mxPoint x="46" y="214" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_9" value="survey_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_survey_affected_activities_survey_id" target="col_surveys_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="74" y="1160" />
+              <mxPoint x="74" y="956" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_10" value="activity_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#0c7eb4;strokeWidth=1.5;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_survey_affected_activities_activity_id" target="col_affected_activities_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="534" y="1184" />
+              <mxPoint x="534" y="1066" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_11" value="created_by" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#d97706;strokeWidth=1.8;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_admins_created_by" target="col_admins_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2632" y="334" />
+              <mxPoint x="2632" y="214" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_12" value="measurement_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#d97706;strokeWidth=1.8;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_moderation_logs_measurement_id" target="col_measurements_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1072" y="238" />
+              <mxPoint x="1072" y="214" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_13" value="admin_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;strokeColor=#d97706;strokeWidth=1.8;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_moderation_logs_admin_id" target="col_admins_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2162" y="262" />
+              <mxPoint x="2162" y="210" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk_14" value="updated_by" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;strokeColor=#d97706;strokeWidth=1.8;startArrow=ERmany;endArrow=ERone;endFill=0;startFill=0;fontSize=10;fontColor=#0F293A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="col_system_configs_updated_by" target="col_admins_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2184" y="592" />
+              <mxPoint x="2184" y="219" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="zone_enums_bg" value="&lt;b style=&quot;font-size:13px;color:#0F293A;&quot;&gt;DANH MỤC 12 POSTGRESQL ENUM DÙNG CHUNG&lt;/b&gt; &lt;span style=&quot;font-size:11px;color:#4A6572;&quot;&gt;(Đồng bộ 100% với DATABASE_ERD.dbml &amp; 00_schema_ddl.sql · Chốt GĐ2 ngày 12/12/2026)&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F4F9F9;strokeColor=#6da4aa;strokeWidth=1.8;verticalAlign=top;align=left;spacingTop=10;spacingLeft=16;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1296" width="2660" height="504" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_admin_unit_level_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;1. admin_unit_level_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;PROVINCE · WARD&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;PROVINCE: Cấp Tỉnh / Thành phố trực thuộc Trung ương (34 đơn vị mới); WARD: Cấp Phường / Xã / Đặc khu trực thuộc Tỉnh/Thành phố.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="48" y="1348" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_device_type_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;2. device_type_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;MOBILE · DESKTOP · TABLET · OTHER&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;MOBILE: Điện thoại thông minh; DESKTOP: Máy tính để bàn / Laptop; TABLET: Máy tính bảng; OTHER: Thiết bị khác hoặc không xác định từ User-Agent.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="704" y="1348" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_session_status_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;3. session_status_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;ISSUED · QUEUED · RUNNING · COMPLETED · PARTIAL · EXPIRED&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;ISSUED: Mới cấp (hạn 10p); QUEUED: Xếp hàng chờ (tối đa 60s, X7); RUNNING: Đang đo trên LibreSpeed (lease 90s); COMPLETED: Đủ 4 pha; PARTIAL: Gửi một phần; EXPIRED: Quá hạn/hủy.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="1348" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_data_source_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;4. data_source_enum&lt;/b&gt; &lt;span style=&quot;background:#e99a28;color:#0F293A;padding:1px 5px;font-size:10px;&quot;&gt;&lt;b&gt;DL-048/050/052 · 3 nguồn&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;REAL · SIMULATED · PUBLIC&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;REAL: Người dùng thực đo trên Web User; SIMULATED: 5.000 phiên / 90 ngày (70% TP.HCM + 30% mở khóa 33 Tỉnh/TP — DL-052); PUBLIC: Ookla Open Data 2026-Q3 toàn quốc (tests &gt;= 5 — DL-050).&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#e99a28;strokeWidth=2.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="2016" y="1348" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_isp_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;5. isp_enum&lt;/b&gt; &lt;span style=&quot;background:#a3d4d1;color:#0F293A;padding:1px 5px;font-size:10px;&quot;&gt;&lt;b&gt;Giữ nhà mạng VNPT&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;VNPT · VIETTEL · MOBIFONE · FPT_TELECOM · OTHER · UNKNOWN&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;VNPT (VinaPhone), Viettel, MobiFone, FPT Telecom; OTHER: Nhà mạng khác — bắt buộc nhập isp_other_name (2–50 ký tự, DL-038); UNKNOWN: Không rõ hoặc dữ liệu công khai không tách ISP.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="48" y="1498" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_connection_type_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;6. connection_type_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;MOBILE_4G · MOBILE_5G · WIFI · ETHERNET_LAN · OTHER · UNKNOWN&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;MOBILE_4G / MOBILE_5G: Mạng di động (tự động khóa fixed_line_type = NOT_APPLICABLE theo DL-043); WIFI: Kết nối không dây; ETHERNET_LAN: Cáp LAN; OTHER / UNKNOWN: Khác / Không rõ.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="704" y="1498" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_fixed_line_type_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;7. fixed_line_type_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;FTTH · OTHER_FIXED · UNKNOWN · NOT_APPLICABLE&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;FTTH: Cáp quang tới hộ gia đình/văn phòng; OTHER_FIXED: Đường truyền cố định khác; UNKNOWN: Không rõ; NOT_APPLICABLE: Bắt buộc khi connection_type là MOBILE_4G hoặc MOBILE_5G.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="1498" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_location_type_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;8. location_type_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;GPS · MANUAL · NONE&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;GPS: Client mã hóa h3_index Res 9 (~175 m), Backend suy ward_code qua PostGIS; MANUAL: Chọn 3 bước province_code → ward_code → chạm ô H3 Res 9 trên bản đồ (100% có h3_index); NONE: Không chia sẻ vị trí (DL-055).&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="2016" y="1498" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_bandwidth_metric_status_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;9. bandwidth_metric_status_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;OK · CAPPED · FAILED · NOT_RUN&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;OK: Thành công dưới ngưỡng trần; CAPPED: Đạt &gt;= 95% bandwidth_cap_mbps (loại khỏi ngưỡng 5 &amp; trung bình mặc định); FAILED: Lỗi kết nối pha đo; NOT_RUN: Chưa chạy pha này.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="48" y="1648" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_latency_metric_status_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;10. latency_metric_status_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;OK · FAILED · NOT_RUN&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;OK: Đo thành công; FAILED: Pha đo thất bại / lỗi kết nối; NOT_RUN: Chưa chạy pha đo này.&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="704" y="1648" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_validation_status_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;11. validation_status_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;VALID · FLAGGED · INVALID&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;VALID: Hợp lệ, tham gia thống kê bản đồ; FLAGGED: Tự động gắn cờ theo 4 nhóm / 11 quy tắc (DL-051, ẩn với Web User); INVALID: Admin đánh dấu không hợp lệ (loại khỏi thống kê, giữ nguyên số đo gốc).&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="1648" width="638" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_config_value_type_enum" value="&lt;b style=&quot;font-size:12px;color:#0F293A;&quot;&gt;12. config_value_type_enum&lt;/b&gt;&lt;div style=&quot;font-size:11px;margin-top:5px;&quot;&gt;&lt;code style=&quot;color:#0c7eb4;&quot;&gt;&lt;b&gt;STRING · INTEGER · DECIMAL · BOOLEAN · JSON&lt;/b&gt;&lt;/code&gt;&lt;/div&gt;&lt;div style=&quot;font-size:10px;color:#4A6572;margin-top:5px;line-height:1.35;&quot;&gt;STRING: Chuỗi ký tự (vd: DEMO, v1); INTEGER: Số nguyên (vd: 5, 15, 60); DECIMAL: Số thập phân (vd: 0.95); BOOLEAN: Giá trị đúng/sai; JSON: Chuỗi JSON cấu trúc (vd: anomaly_rules).&lt;/div&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6da4aa;strokeWidth=1.2;verticalAlign=top;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="2016" y="1648" width="638" height="134" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

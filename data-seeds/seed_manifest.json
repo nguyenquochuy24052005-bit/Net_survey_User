@@ -1,0 +1,32 @@
+{
+  "random_seed": 20260412,
+  "spatial_grid": "uber-h3-res9",
+  "gis_source": "thanglequoc/vietnamese-provinces-database@v5.2.0",
+  "provinces_count": 34,
+  "wards_count": 3321,
+  "ookla_quarter": "2026-Q3",
+  "public_ookla_rows": 67245,
+  "simulated_stats": {
+    "total_simulated": 5000,
+    "hcm_rows": 3500,
+    "sessions_count": 39,
+    "surveys_count": 1750,
+    "survey_activities_links": 2488,
+    "moderation_logs_count": 20,
+    "provinces_covered_30d": 34,
+    "flagged_distinct_rules": 11,
+    "flagged_breakdown": {
+      "ANOMALY_EXTREME_LATENCY": 14,
+      "ANOMALY_JITTER_GT_PING": 14,
+      "ANOMALY_MOBILE_UNREALISTIC": 14,
+      "ANOMALY_OVER_SERVER_CAP": 14,
+      "ANOMALY_PING_LT_1MS": 14,
+      "ANOMALY_UPLOAD_ASYMMETRIC": 14,
+      "ANOMALY_ZERO_VALUE": 14,
+      "BOT_PERIODIC_INTERVAL": 13,
+      "BURST_SAME_IP_HASH": 13,
+      "DUPLICATE_10M": 13,
+      "OUTLIER_AREA_EXTREME": 13
+    }
+  }
+}

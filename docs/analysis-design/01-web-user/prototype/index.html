@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Net Survey — Khảo sát chất lượng mạng trên bản đồ (Prototype GĐ1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Mali:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ========== WU-C01: TOP NAVIGATION BAR ========== -->
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand" onclick="navigateTo('measure')" role="button" tabindex="0">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect width="28" height="28" rx="8" fill="#0c7eb4" />
+            <path d="M6.5 18.5C8.5 13 11.5 10 14 10C16.5 10 19.5 13 21.5 18.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M9.5 18.5C10.8 15 12.5 13.3 14 13.3C15.5 13.3 17.2 15 18.5 18.5" stroke="#a3d4d1" stroke-width="2" stroke-linecap="round" />
+            <circle cx="14" cy="19" r="2.2" fill="#e99a28" />
+          </svg>
+        </span>
+        <span class="brand-name">Net Survey</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Điều hướng chính">
+        <button class="nav-tab active" data-screen="measure" onclick="navigateTo('measure')">
+          <span class="tab-icon">⚡</span> Đo mạng
+        </button>
+        <button class="nav-tab" data-screen="map" onclick="navigateTo('map')">
+          <span class="tab-icon">🗺️</span> Bản đồ mạng
+        </button>
+        <button class="nav-tab" data-screen="history" onclick="navigateTo('history')">
+          <span class="tab-icon">🕒</span> Lịch sử đo
+          <span id="history-count-pill" class="count-pill mono">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div id="qa-menu-wrap" class="qa-menu-wrap hidden">
+          <button id="qa-toggle-btn" type="button" class="btn btn-qa-pill btn-sm" onclick="toggleQaDock()" title="Kịch bản kiểm thử Prototype">
+            🧪 <span class="hide-sm">Kịch bản</span>
+          </button>
+          <div id="qa-dock" class="qa-popover hidden" role="region" aria-label="Bảng kịch bản kiểm thử">
+            <div class="qa-popover-title">🧪 Kịch bản kiểm thử Prototype</div>
+            <div class="qa-row">
+              <label for="qa-measure-scenario" class="qa-label">Kịch bản đo kế tiếp:</label>
+              <select id="qa-measure-scenario" class="qa-select">
+                <option value="NORMAL">Đo hoàn chỉnh bình thường</option>
+                <option value="CAPPED_DL">Download chạm giới hạn (≥95 Mbps)</option>
+                <option value="CAPPED_UL">Upload chạm giới hạn (≥95 Mbps)</option>
+                <option value="QUEUED">Xếp hàng chờ tới lượt</option>
+                <option value="QUEUED_TIMEOUT">Hàng chờ quá 60 giây (hết hạn chờ)</option>
+                <option value="RATE_LIMIT">Chạm giới hạn tần suất (thời gian chờ)</option>
+              </select>
+            </div>
+            <div class="qa-row">
+              <button type="button" class="qa-btn" onclick="resetConsentForQa()">Hiện lại Consent</button>
+              <button type="button" class="qa-btn" onclick="toggleOfflineMode()">Bật/Tắt Offline</button>
+            </div>
+          </div>
+        </div>
+        <button id="pwa-install-btn" class="btn btn-outline btn-sm" onclick="simulatePwaInstall()" title="Cài đặt Net Survey dạng ứng dụng PWA">
+          📲 Cài ứng dụng
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="openModal('modal-glossary')" title="Giải thích các thông số đo dễ hiểu">
+          📖 <span class="hide-sm">Giải thích chỉ số</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="openModal('modal-policy')" title="Chính sách quyền riêng tư">
+          🛡️ <span class="hide-sm">Quyền riêng tư</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== WU-C10: OFFLINE BANNER ========== -->
+  <div id="offline-banner" class="global-banner banner-error hidden" role="alert">
+    <span>📡 <strong>Bạn đang mất kết nối mạng.</strong> Bạn chưa thể đo mạng hay tải bản đồ lúc này, nhưng vẫn xem được lịch sử đo trên máy.</span>
+    <button class="btn btn-sm btn-ghost" onclick="toggleOfflineMode(false)">Kết nối lại</button>
+  </div>
+
+  <!-- ========== MAIN CONTENT ========== -->
+  <main class="app-main">
+    <!-- ======================================================
+         WU-S01: MÀN HÌNH ĐO TỐC ĐỘ MẠNG & KHẢO SÁT
+         ====================================================== -->
+    <section id="screen-measure" class="screen active" aria-label="Màn hình Đo tốc độ mạng">
+      <div class="container">
+        <!-- Read-only notice if user hasn't consented -->
+        <div id="no-consent-banner" class="alert-banner alert-warning hidden">
+          <div>
+            <strong>Bạn chưa đồng ý chính sách quyền riêng tư:</strong> Bạn cần đồng ý chia sẻ kết quả đo ẩn danh trước khi đo mạng (vẫn xem được Bản đồ bình thường).
+          </div>
+          <button class="btn btn-cta btn-sm" onclick="openModal('modal-consent')">Xem &amp; Đồng ý</button>
+        </div>
+
+        <!-- Rate limit banner -->
+        <div id="rate-limit-banner" class="alert-banner alert-error hidden" role="alert">
+          <div id="rate-limit-msg"></div>
+          <span id="rate-limit-countdown" class="mono badge badge-error">00:30</span>
+        </div>
+
+        <!-- Interrupted / Recoverable session banner -->
+        <div id="recover-banner" class="alert-banner alert-warning hidden">
+          <div>
+            <strong>Bạn có một lượt đo đang dang dở:</strong> Bạn đã đo được một số chỉ số và vẫn còn trong thời hạn 10 phút.
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-primary btn-sm" onclick="resumeMeasurement()">Tiếp tục đo</button>
+            <button class="btn btn-outline btn-sm" onclick="showInterruptedState()">Xem tùy chọn</button>
+          </div>
+        </div>
+
+        <!-- ===== STATE 1: SETUP (CHUẨN BỊ ĐO) ===== -->
+        <div id="measure-state-setup" class="measure-grid">
+          <!-- Left Column: Connection + Location -->
+          <div class="setup-col-left">
+            <!-- WU-C04: Connection Form -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">1. Thông tin kết nối <span class="req">*</span></h2>
+                  <p class="card-sub">Cho chúng tôi biết bạn đang dùng mạng nào để kết quả được xếp đúng nhóm trên bản đồ.</p>
+                </div>
+                <span id="remembered-badge" class="badge badge-aqua hidden">Đã nhớ lần trước</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="isp-select">Nhà mạng của bạn <span class="req">*</span></label>
+                  <select id="isp-select" class="form-control" onchange="handleIspChange()">
+                    <option value="">-- Chọn nhà mạng --</option>
+                    <option value="VNPT">VNPT</option>
+                    <option value="VIETTEL">Viettel</option>
+                    <option value="MOBIFONE">MobiFone</option>
+                    <option value="FPT_TELECOM">FPT Telecom</option>
+                    <option value="OTHER">Khác (nhập tên nhà mạng)</option>
+                    <option value="UNKNOWN">Không rõ</option>
+                  </select>
+                </div>
+
+                <!-- DL-038: ISP Other manual input -->
+                <div id="isp-other-group" class="form-group hidden">
+                  <div class="label-row">
+                    <label for="isp-other-input">Tên nhà mạng khác <span class="req">*</span></label>
+                    <span id="isp-other-counter" class="mono text-xs text-muted">0/50</span>
+                  </div>
+                  <input id="isp-other-input" type="text" maxlength="50" class="form-control"
+                    placeholder="VD: CMC Telecom, SCTV, NetNam..." oninput="validateIspOther()" />
+                  <p id="isp-other-error" class="field-error hidden"></p>
+                  <p class="field-hint">Nhập 2–50 ký tự, không dùng đường dẫn web, email hay số điện thoại.</p>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="conn-type-select">Bạn đang kết nối bằng cách nào? <span class="req">*</span></label>
+                    <select id="conn-type-select" class="form-control" onchange="handleConnectionTypeChange()">
+                      <option value="">-- Chọn cách kết nối --</option>
+                      <option value="WIFI">Wi-Fi</option>
+                      <option value="4G">4G</option>
+                      <option value="5G">5G</option>
+                      <option value="ETHERNET_LAN">Cắm dây mạng (LAN)</option>
+                      <option value="OTHER">Khác</option>
+                      <option value="UNKNOWN">Không rõ</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="fixed-line-select">
+                      Loại internet tại nhà / văn phòng <span class="req">*</span>
+                      <span class="info-tip" tabindex="0" data-tip="Cáp quang (FTTH) là loại internet kéo dây quang thẳng tới nhà hoặc văn phòng. Nếu bạn đang dùng 4G/5G, hãy chọn Không áp dụng.">?</span>
+                    </label>
+                    <select id="fixed-line-select" class="form-control" onchange="validateSetupForm()">
+                      <option value="">-- Chọn loại internet --</option>
+                      <option value="FTTH">Cáp quang (FTTH)</option>
+                      <option value="OTHER_FIXED">Loại khác</option>
+                      <option value="UNKNOWN">Không rõ</option>
+                      <option value="NOT_APPLICABLE">Không áp dụng</option>
+                    </select>
+                    <p id="fixed-line-lock-hint" class="field-hint hidden">Đã tự chọn "Không áp dụng" vì bạn đang dùng mạng di động (4G/5G).</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- WU-C05: Location Selector -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">2. Vị trí của bạn (ẩn danh)</h2>
+                  <p class="card-sub">Bạn có thể không chia sẻ vị trí. Chúng tôi không bao giờ lưu vị trí chính xác của bạn.</p>
+                </div>
+              </div>
+
+              <div class="loc-options" role="radiogroup" aria-label="Phương thức chọn vị trí">
+                <!-- Option 1: GPS -->
+                <label class="loc-option active" id="loc-card-gps">
+                  <input type="radio" name="locMode" value="GPS" checked onchange="handleLocationModeChange('GPS')" />
+                  <div class="loc-body">
+                    <div class="loc-title">
+                      📍 Dùng vị trí hiện tại của tôi
+                      <span class="info-tip" tabindex="0" data-tip="Chúng tôi chỉ ghi nhận khu vực hình lục giác rộng khoảng 175 m quanh bạn trên bản đồ, không biết số nhà hay địa chỉ cụ thể.">?</span>
+                    </div>
+                    <div class="loc-desc">Thiết bị chỉ gửi đi khu vực khoảng 175 m quanh bạn, không gửi vị trí chính xác.</div>
+                    <div id="gps-panel" class="loc-detail">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="requestSimulatedGps()">
+                        Lấy vị trí hiện tại
+                      </button>
+                      <div id="gps-status" class="gps-chip">
+                        Chưa lấy vị trí
+                      </div>
+                    </div>
+                  </div>
+                </label>
+
+                <!-- Option 2: Manual 3-step (Tỉnh -> Phường -> Chạm ô ~175 m trên bản đồ) -->
+                <label class="loc-option" id="loc-card-manual">
+                  <input type="radio" name="locMode" value="MANUAL" onchange="handleLocationModeChange('MANUAL')" />
+                  <div class="loc-body">
+                    <div class="loc-title">🏘️ Tự chọn vị trí (Tỉnh/Thành → Phường/Xã → Ô ~175 m)</div>
+                    <div class="loc-desc">Chọn Tỉnh/Phường có ô tìm kiếm nhanh rồi chạm chọn một ô khu vực ~175 m trên bản đồ (không lưu địa chỉ nhà).</div>
+                    <div id="manual-loc-panel" class="loc-detail hidden">
+                      <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="openWardPickerModal()">
+                          🗺️ Chọn vị trí trên bản đồ (3 bước)
+                        </button>
+                        <div id="manual-cell-status" class="gps-chip">Chưa chọn vị trí — chọn Tỉnh/TP → Phường/Xã → Ô ~175 m</div>
+                      </div>
+                    </div>
+                  </div>
+                </label>
+
+                <!-- Option 3: None -->
+                <label class="loc-option" id="loc-card-none">
+                  <input type="radio" name="locMode" value="NONE" onchange="handleLocationModeChange('NONE')" />
+                  <div class="loc-body">
+                    <div class="loc-title">🙈 Không chia sẻ vị trí</div>
+                    <div class="loc-desc">Bạn vẫn đo được bình thường, nhưng kết quả sẽ không xuất hiện trên bản đồ.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Ready Gauge & Primary CTA -->
+          <div class="setup-col-right">
+            <div class="card card-hero">
+              <h1 class="hero-heading">Đo tốc độ mạng của bạn</h1>
+              <p class="hero-sub">Nhấn một nút để kiểm tra mạng. Chúng tôi sẽ đo lần lượt: <strong>độ trễ → độ ổn định → tốc độ tải xuống → tốc độ tải lên</strong>.</p>
+
+              <!-- Gauge Preview SVG -->
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 280 175" aria-hidden="true">
+                  <path d="M 30 150 A 110 110 0 0 1 250 150" fill="none" stroke="#E2F0EF" stroke-width="18" stroke-linecap="round" />
+                  <path d="M 30 150 A 110 110 0 0 1 250 150" fill="none" stroke="#0c7eb4" stroke-width="18" stroke-linecap="round"
+                    stroke-dasharray="345.5" stroke-dashoffset="345.5" />
+                </svg>
+                <div class="gauge-center">
+                  <div class="gauge-val mono">0.0</div>
+                  <div class="gauge-unit">Sẵn sàng đo</div>
+                </div>
+              </div>
+
+              <!-- 4-phase preview pills -->
+              <div class="phase-pills">
+                <span class="phase-pill" title="Ping — mạng phản hồi nhanh hay chậm (ms). Càng thấp càng nhạy">1. Độ trễ</span>
+                <span class="phase-arrow">→</span>
+                <span class="phase-pill" title="Jitter — độ ổn định của mạng (ms). Càng thấp càng ít giật, lag">2. Độ ổn định</span>
+                <span class="phase-arrow">→</span>
+                <span class="phase-pill" title="Download — tốc độ tải xuống (Mbps). Ảnh hưởng xem video, lướt web">3. Tải xuống</span>
+                <span class="phase-arrow">→</span>
+                <span class="phase-pill" title="Upload — tốc độ tải lên (Mbps). Ảnh hưởng gọi video, gửi file">4. Tải lên</span>
+              </div>
+              <button type="button" class="link-btn" style="margin-bottom:14px;" onclick="openModal('modal-glossary')">
+                📖 Các chỉ số này nghĩa là gì?
+              </button>
+
+              <!-- Primary CTA (#e99a28 with #0F293A text) -->
+              <button id="btn-start-measure" class="btn btn-cta btn-xl" onclick="startMeasurementFlow()">
+                ⚡ Bắt đầu đo
+              </button>
+              <p id="start-validation-hint" class="start-hint">Vui lòng chọn nhà mạng, cách kết nối và loại internet để bắt đầu.</p>
+
+              <div class="server-meta">
+                <span>🖥️ Máy chủ đo: <strong>TP. Hồ Chí Minh</strong></span>
+                <span>⏱️ Lượt đo có hiệu lực trong <strong>10 phút</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== STATE 2: QUEUED (HÀNG CHỜ X7) ===== -->
+        <div id="measure-state-queued" class="card card-centered hidden">
+          <div class="state-icon pulse-ring">⏳</div>
+          <h2 class="hero-heading">Máy chủ đo đang có nhiều người dùng — Vui lòng chờ một lát</h2>
+          <p class="card-sub">Để kết quả đo chính xác, hệ thống chỉ cho phép một số lượt đo cùng lúc. Trang sẽ tự cập nhật sau mỗi <strong>3 giây</strong>.</p>
+          <div class="queue-stats">
+            <div class="q-box">
+              <div class="q-label">Vị trí hàng chờ</div>
+              <div id="queue-pos-val" class="q-num mono">#2 / 20</div>
+            </div>
+            <div class="q-box">
+              <div class="q-label">Thời gian chờ tối đa</div>
+              <div id="queue-timer-val" class="q-num mono">01:00</div>
+            </div>
+            <div class="q-box">
+              <div class="q-label">Trạng thái</div>
+              <div class="q-num"><span class="badge badge-warning">Đang chờ lượt</span></div>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-outline" onclick="cancelQueuedSession()">Hủy xếp hàng</button>
+          </div>
+        </div>
+
+        <!-- ===== STATE 3: RUNNING (ĐANG ĐO 4 PHA) ===== -->
+        <div id="measure-state-running" class="card card-centered hidden">
+          <div class="running-topbar">
+            <div id="running-context-chips" class="chip-row"></div>
+            <div class="session-countdown">
+              <span id="running-session-id" class="hidden"></span>Thời gian còn lại: <strong id="running-expiry" class="mono">10:00</strong>
+            </div>
+          </div>
+
+          <div class="gauge-wrap gauge-lg">
+            <svg class="gauge-svg" viewBox="0 0 280 175">
+              <path d="M 30 150 A 110 110 0 0 1 250 150" fill="none" stroke="#E2F0EF" stroke-width="18" stroke-linecap="round" />
+              <path id="live-gauge-arc" d="M 30 150 A 110 110 0 0 1 250 150" fill="none" stroke="#0c7eb4" stroke-width="18" stroke-linecap="round"
+                stroke-dasharray="345.5" stroke-dashoffset="345.5" style="transition: stroke-dashoffset 0.18s linear, stroke 0.25s ease;" />
+            </svg>
+            <div class="gauge-center">
+              <div id="live-gauge-phase" class="gauge-phase-label">Đang đo độ trễ...</div>
+              <div id="live-gauge-val" class="gauge-val mono">0.0</div>
+              <div id="live-gauge-unit" class="gauge-unit mono">ms</div>
+            </div>
+          </div>
+
+          <!-- 4-Phase Stepper -->
+          <div class="stepper-4">
+            <div class="step-item" id="step-ping">
+              <div class="step-dot">1</div>
+              <div class="step-name">Độ trễ</div>
+              <div class="step-val mono" id="step-val-ping">--</div>
+            </div>
+            <div class="step-item" id="step-jitter">
+              <div class="step-dot">2</div>
+              <div class="step-name">Độ ổn định</div>
+              <div class="step-val mono" id="step-val-jitter">--</div>
+            </div>
+            <div class="step-item" id="step-download">
+              <div class="step-dot">3</div>
+              <div class="step-name">Tải xuống</div>
+              <div class="step-val mono" id="step-val-download">--</div>
+            </div>
+            <div class="step-item" id="step-upload">
+              <div class="step-dot">4</div>
+              <div class="step-name">Tải lên</div>
+              <div class="step-val mono" id="step-val-upload">--</div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-danger-outline" onclick="interruptMeasurement()">⏹️ Dừng đo giữa chừng</button>
+          </div>
+        </div>
+
+        <!-- ===== STATE 4: INTERRUPTED / PARTIAL PROMPT ===== -->
+        <div id="measure-state-interrupted" class="card card-centered hidden">
+          <div class="state-icon">⚠️</div>
+          <h2 class="hero-heading">Lượt đo đã dừng giữa chừng</h2>
+          <p class="card-sub">
+            Chúng tôi <strong>không tự động gửi</strong> kết quả chưa đo xong. Bạn vẫn có thể tiếp tục trong vòng <strong id="interrupted-expiry" class="mono">09:45</strong>.
+          </p>
+
+          <div id="interrupted-metrics-grid" class="metrics-grid-4"></div>
+
+          <p class="field-hint" style="margin-top:12px;">
+            Lưu ý: Kết quả đo một phần sẽ được bổ sung vào thống kê ở các khu vực đã có đủ dữ liệu trên bản đồ.
+          </p>
+
+          <div class="action-row">
+            <button class="btn btn-cta" onclick="resumeMeasurement()">▶️ Tiếp tục đo phần còn lại</button>
+            <button id="btn-submit-partial" class="btn btn-primary" onclick="submitPartialResult()">📤 Gửi các chỉ số đã đo được</button>
+            <button class="btn btn-ghost" onclick="confirmCancelSession()">Hủy lượt đo</button>
+          </div>
+        </div>
+
+        <!-- ===== STATE 5: RESULT & SURVEY ===== -->
+        <div id="measure-state-result" class="result-grid hidden">
+          <!-- Left: Result details -->
+          <div class="result-col-left">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Kết quả đo mạng</h2>
+                  <p class="card-sub">
+                    Mã lượt đo <span id="res-session-id" class="mono"></span> · <span id="res-timestamp" class="mono"></span>
+                  </p>
+                </div>
+                <span id="res-session-badge" class="badge badge-success">HOÀN TẤT</span>
+              </div>
+
+              <!-- CAPPED Alert Banner -->
+              <div id="res-capped-banner" class="alert-banner alert-capped hidden">
+                <div>
+                  <strong>⚠️ Tốc độ của bạn đã chạm giới hạn của máy chủ đo.</strong> Tốc độ <span id="capped-dirs"></span> đã gần bằng mức tối đa mà máy chủ đo có thể cung cấp (<span class="mono">100 Mbps</span>), nên tốc độ thực tế của bạn có thể còn cao hơn. Kết quả này sẽ không được dùng để tính trung bình trên bản đồ. Các chỉ số còn lại vẫn được ghi nhận bình thường.
+                </div>
+              </div>
+
+              <!-- 4 Metric Cards (2x2) -->
+              <div id="res-metrics-grid" class="metrics-grid-2x2"></div>
+
+              <!-- Metadata Summary -->
+              <div id="res-meta-summary" class="meta-box"></div>
+
+              <div class="action-row" style="justify-content:flex-start; margin-top:18px;">
+                <button class="btn btn-cta" onclick="resetToSetup()">⚡ Đo lại</button>
+                <button id="btn-result-view-map" class="btn btn-primary" onclick="viewActiveResultOnMap()">🗺️ Xem trên bản đồ</button>
+                <button class="btn btn-outline" onclick="navigateTo('history')">🕒 Xem lịch sử</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: WU-C06 Survey Card -->
+          <div class="result-col-right">
+            <div class="card" id="survey-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Chia sẻ trải nghiệm của bạn (không bắt buộc)</h2>
+                  <p class="card-sub">Chỉ mất khoảng 30 giây · Bạn không cần gõ thêm nội dung nào.</p>
+                </div>
+                <div class="survey-timer-box" title="Bạn chỉ gửi được phần này trong vòng 10 phút kể từ lúc đo">
+                  <span class="text-xs text-muted">Còn lại</span>
+                  <strong id="survey-countdown" class="mono">09:30</strong>
+                </div>
+              </div>
+
+              <div id="survey-form-body">
+                <!-- Quick glossary callout inside survey -->
+                <div class="survey-glossary-strip">
+                  <span>💡 Chưa hiểu các chỉ số ở bên trái có ý nghĩa gì với việc dùng mạng của bạn?</span>
+                  <button type="button" class="link-btn" onclick="openModal('modal-glossary')">Xem giải thích nhanh →</button>
+                </div>
+
+                <!-- 1-5 Star Rating -->
+                <div class="form-group">
+                  <label>
+                    1. Bạn hài lòng với mạng hiện tại ở mức nào? <span class="req">*</span>
+                    <span class="info-tip" tabindex="0" data-tip="1 sao: Rất kém, thường xuyên mất kết nối · 3 sao: Dùng ổn tác vụ cơ bản · 5 sao: Rất nhanh và mượt mà.">?</span>
+                  </label>
+                  <div class="star-row" id="star-selector" role="radiogroup" aria-label="Đánh giá 1 đến 5 sao">
+                    <button type="button" class="star-btn" data-star="1" onclick="selectStar(1)" aria-label="1 sao">★</button>
+                    <button type="button" class="star-btn" data-star="2" onclick="selectStar(2)" aria-label="2 sao">★</button>
+                    <button type="button" class="star-btn" data-star="3" onclick="selectStar(3)" aria-label="3 sao">★</button>
+                    <button type="button" class="star-btn" data-star="4" onclick="selectStar(4)" aria-label="4 sao">★</button>
+                    <button type="button" class="star-btn" data-star="5" onclick="selectStar(5)" aria-label="5 sao">★</button>
+                    <span id="star-label" class="star-label">Chưa chọn</span>
+                  </div>
+                  <p class="field-hint">Chọn từ <strong>1 ★</strong> (Rất kém) đến <strong>5 ★</strong> (Rất hài lòng).</p>
+                </div>
+
+                <!-- 7 Affected Activities (DL-036) -->
+                <div class="form-group" style="margin-top:16px;">
+                  <label>
+                    2. Bạn thấy mạng chậm hoặc giật khi làm gì? (Chọn ít nhất 1 mục) <span class="req">*</span>
+                    <span class="info-tip" tabindex="0" data-tip="Chọn các tác vụ bạn thấy chậm, giật hoặc gián đoạn lúc đo. Nếu mạng mượt bình thường, chọn 'Không gặp vấn đề'.">?</span>
+                  </label>
+                  <div id="activities-list" class="activity-chips"></div>
+                  <p class="field-hint">Nếu mạng vẫn dùng bình thường, hãy chọn <strong>"Không gặp vấn đề"</strong> (các mục khác sẽ tự bỏ chọn).</p>
+                </div>
+
+                <p id="survey-error" class="field-error hidden"></p>
+
+                <div class="action-row" style="justify-content:flex-start; margin-top:18px;">
+                  <button id="btn-submit-survey" class="btn btn-primary" onclick="submitSurvey()">📨 Gửi khảo sát</button>
+                  <button class="btn btn-ghost" onclick="skipSurvey()">Bỏ qua</button>
+                </div>
+                <p class="survey-contact-note">
+                  💬 Cần báo lỗi hoặc góp ý chi tiết cho ứng dụng? Liên hệ nhóm qua email
+                  <a href="mailto:contact@netsurvey.vn">contact@netsurvey.vn</a>
+                  <button type="button" class="link-btn" onclick="copyContactEmail()">(Sao chép)</button>
+                </p>
+              </div>
+
+              <!-- Survey Submitted / Expired / Skipped feedback -->
+              <div id="survey-done-body" class="survey-done hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         WU-S02: MÀN HÌNH BẢN ĐỒ CHẤT LƯỢNG MẠNG CỘNG ĐỒNG
+         ====================================================== -->
+    <section id="screen-map" class="screen" aria-label="Màn hình Bản đồ chất lượng mạng">
+      <div class="map-workspace">
+        <!-- Filter Sidebar (Desktop left 340px, Mobile/Tablet drawer) -->
+        <aside id="map-sidebar" class="map-sidebar" aria-label="Bộ lọc bản đồ">
+          <div class="sidebar-mobile-header">
+            <h3>Bộ lọc bản đồ</h3>
+            <button class="btn btn-ghost btn-sm" onclick="toggleMapFilterDrawer(false)">✕ Đóng</button>
+          </div>
+
+          <div id="map-readonly-banner" class="alert-banner alert-warning compact hidden">
+            <span>👀 Bạn đang chỉ xem bản đồ. <a href="#" onclick="openModal('modal-consent'); return false;">Đồng ý quyền riêng tư để đo mạng</a></span>
+          </div>
+
+          <!-- 2 Unified Map Views (DL-055: cùng 1 tập dữ liệu GPS + MANUAL) -->
+          <div class="filter-block">
+            <label class="filter-label">Chế độ xem bản đồ</label>
+            <div class="segmented" role="tablist">
+              <button id="layer-btn-h3" class="seg-btn active" onclick="setMapLayer('H3')">Theo ô ~175 m</button>
+              <button id="layer-btn-ward" class="seg-btn" onclick="setMapLayer('WARD')">Theo Phường / Xã</button>
+            </div>
+            <p id="layer-desc" class="field-hint">Hiển thị chi tiết theo từng ô lục giác ~175 m (tổng hợp toàn bộ lượt đo có vị trí).</p>
+          </div>
+
+          <!-- Metric Selector -->
+          <div class="filter-block">
+            <label class="filter-label">Chỉ số muốn xem</label>
+            <div class="metric-toggle-grid">
+              <button class="metric-pill active" data-metric="download" onclick="setMapMetric('download')">
+                <span class="dot" style="background:#0c7eb4"></span> Tải xuống
+              </button>
+              <button class="metric-pill" data-metric="upload" onclick="setMapMetric('upload')">
+                <span class="dot" style="background:#6da4aa"></span> Tải lên
+              </button>
+              <button class="metric-pill" data-metric="ping" onclick="setMapMetric('ping')">
+                <span class="dot" style="background:#a3d4d1"></span> Độ trễ
+              </button>
+              <button class="metric-pill" data-metric="jitter" onclick="setMapMetric('jitter')">
+                <span class="dot" style="background:#e1aa70"></span> Độ ổn định
+              </button>
+            </div>
+          </div>
+
+          <!-- DL-048: Ẩn hoàn toàn bộ lọc nguồn dữ liệu trên Web User công khai (chỉ giữ bộ lọc 3 nguồn trên Web Admin) -->
+
+          <!-- Time Range -->
+          <div class="filter-block">
+            <label class="filter-label">Khoảng thời gian</label>
+            <select id="filter-time" class="form-control" onchange="renderMap()">
+              <option value="7">7 ngày gần nhất</option>
+              <option value="30" selected>30 ngày gần nhất</option>
+              <option value="90">90 ngày gần nhất</option>
+            </select>
+          </div>
+
+          <!-- Region (2-level cascading: Tỉnh/Thành -> Phường/Xã) -->
+          <div class="filter-block">
+            <label class="filter-label">Khu vực</label>
+            <select id="filter-province" class="form-control" onchange="handleMapProvinceChange()">
+              <option value="ALL">Tất cả Tỉnh / Thành phố</option>
+            </select>
+            <input id="filter-ward-search" type="search" class="form-control form-control-sm" placeholder="🔍 Tìm nhanh Phường / Xã..." oninput="filterMapWardOptions()" disabled style="margin-top:6px;" />
+            <select id="filter-ward" class="form-control" onchange="handleMapWardChange()" disabled style="margin-top:6px;">
+              <option value="ALL">-- Tất cả Phường / Xã --</option>
+            </select>
+            <p class="field-hint">Chọn Tỉnh/Thành phố trước để lọc chi tiết theo Phường/Xã.</p>
+          </div>
+
+          <!-- Connection & ISP -->
+          <div class="filter-block form-row-2">
+            <div>
+              <label class="filter-label">Cách kết nối</label>
+              <select id="filter-conn" class="form-control" onchange="renderMap()">
+                <option value="ALL">Tất cả</option>
+                <option value="WIFI">Wi-Fi</option>
+                <option value="4G">4G</option>
+                <option value="5G">5G</option>
+                <option value="ETHERNET_LAN">Cắm dây LAN</option>
+                <option value="OTHER">Khác</option>
+                <option value="UNKNOWN">Không rõ</option>
+              </select>
+            </div>
+            <div>
+              <label class="filter-label">Nhà mạng</label>
+              <select id="filter-isp" class="form-control" onchange="renderMap()">
+                <option value="ALL">Tất cả</option>
+                <option value="VNPT">VNPT</option>
+                <option value="VIETTEL">Viettel</option>
+                <option value="MOBIFONE">MobiFone</option>
+                <option value="FPT_TELECOM">FPT Telecom</option>
+                <option value="OTHER">Khác</option>
+                <option value="UNKNOWN">Không rõ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button class="btn btn-outline btn-sm" style="width:100%;" onclick="resetMapFilters()">↺ Đặt lại bộ lọc</button>
+          </div>
+
+          <div class="sidebar-contact-box">
+            <div class="text-xs text-muted">💬 Góp ý / Báo lỗi dữ liệu?</div>
+            <div class="sidebar-contact-row">
+              <a href="mailto:contact@netsurvey.vn" class="mono text-xs">contact@netsurvey.vn</a>
+              <button type="button" class="link-btn" onclick="copyContactEmail()">Sao chép</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Interactive Map Canvas Area -->
+        <div class="map-canvas-wrap">
+          <!-- Mobile/Tablet filter toggle bar -->
+          <div class="map-floating-top">
+            <div class="map-floating-row">
+              <button class="btn btn-white btn-sm mobile-only-flex" onclick="toggleMapFilterDrawer(true)">
+                🎛️ Bộ lọc
+              </button>
+              <div id="map-summary-pill" class="map-pill">
+                Đang hiển thị <strong class="mono" id="map-visible-count">0</strong> khu vực đủ dữ liệu · <span class="text-xs text-muted">Kéo thả để di chuyển bản đồ</span>
+              </div>
+            </div>
+            <div id="map-ward-hint" class="map-pill map-ward-hint hidden">
+              💡 Gợi ý: Chọn 1 <strong>Tỉnh/TP</strong> ở bộ lọc hoặc <strong>phóng to</strong> để xem rõ ranh giới từng Phường/Xã.
+            </div>
+          </div>
+
+          <!-- Zoom Controls -->
+          <div class="map-zoom-controls" aria-label="Điều khiển phóng to thu nhỏ">
+            <button class="zoom-btn" onclick="zoomMap(0.15)" title="Phóng to">+</button>
+            <button class="zoom-btn" onclick="zoomMap(-0.15)" title="Thu nhỏ">−</button>
+            <button class="zoom-btn" onclick="resetMapZoom()" title="Về mặc định">⌖</button>
+          </div>
+
+          <!-- Live Leaflet + OpenStreetMap Map Surface (preferCanvas: true, Uber H3 Res 9) -->
+          <div id="map-viewport" class="map-viewport">
+            <div id="user-leaflet-map" class="leaflet-host" aria-label="Bản đồ chất lượng mạng cộng đồng OpenStreetMap"></div>
+          </div>
+
+          <!-- Empty State Overlay (Under threshold n < 5) -->
+          <div id="map-empty-overlay" class="map-empty-card hidden">
+            <div class="empty-icon">🔒</div>
+            <h3>Chưa có đủ dữ liệu cho bộ lọc hiện tại</h3>
+            <p>
+              Để bảo vệ quyền riêng tư, bản đồ chỉ hiển thị khu vực đạt từ <strong>5 lượt đo hoàn tất trở lên</strong>. Bộ lọc bạn đang chọn có thể đang quá hẹp — hãy thử mở rộng sang 90 ngày hoặc đặt lại bộ lọc.
+            </p>
+            <div class="action-row" style="justify-content:center; margin-top:10px;">
+              <button class="btn btn-outline btn-sm" onclick="expandMapTimeTo90()">Mở rộng 90 ngày</button>
+              <button class="btn btn-primary btn-sm" onclick="resetMapFilters()">Đặt lại bộ lọc</button>
+            </div>
+          </div>
+
+          <!-- Attribution -->
+          <div class="map-attribution">© Esri / OpenStreetMap contributors · Lưới khu vực ~175 m</div>
+
+          <!-- WU-C08: Continuous Color Scale Legend -->
+          <div class="map-legend" id="map-legend">
+            <div class="legend-title">
+              <span id="legend-metric-name">Tải xuống trung bình (Mbps)</span>
+            </div>
+            <div id="legend-bar" class="legend-gradient"></div>
+            <div class="legend-range mono">
+              <span id="legend-min">Thấp</span>
+              <span id="legend-max">Cao</span>
+            </div>
+            <div class="legend-disclaimer">
+              Màu chỉ mang tính so sánh tương đối (chưa phải ngưỡng KPI) · Chỉ hiện khu vực từ 5 lượt đo
+            </div>
+          </div>
+
+          <!-- WU-C09: Area Detail Drawer -->
+          <div id="map-detail-drawer" class="detail-drawer hidden" role="dialog" aria-label="Chi tiết khu vực trên bản đồ">
+            <div class="drawer-header">
+              <div>
+                <div id="drawer-type-badge" class="badge badge-aqua">Khu vực ~175 m</div>
+                <h3 id="drawer-title" class="drawer-title">Phường Sài Gòn</h3>
+                <p id="drawer-sub" class="text-xs text-muted">TP. Hồ Chí Minh</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="closeMapDetail()">✕</button>
+            </div>
+            <div id="drawer-body" class="drawer-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         WU-S03: MÀN HÌNH LỊCH SỬ ĐO CỤC BỘ
+         ====================================================== -->
+    <section id="screen-history" class="screen" aria-label="Màn hình Lịch sử đo cục bộ">
+      <div class="container">
+        <div class="history-header">
+          <div>
+            <h1 class="hero-heading" style="text-align:left; margin-bottom:4px;">Lịch sử đo trên thiết bị này</h1>
+            <p class="card-sub">
+              Chỉ lưu trên trình duyệt này (không đồng bộ sang thiết bị khác) · Tối đa <strong class="mono">200</strong> lượt gần nhất:
+              <strong id="history-capacity-label" class="mono">0 / 200</strong>
+            </p>
+          </div>
+          <div class="history-header-actions">
+            <select id="history-filter-status" class="form-control form-control-sm" onchange="renderHistory()">
+              <option value="ALL">Tất cả lượt đo</option>
+              <option value="COMPLETED">Đo hoàn tất</option>
+              <option value="PARTIAL">Đo một phần</option>
+              <option value="CAPPED">Có chạm giới hạn máy chủ</option>
+            </select>
+            <button id="btn-clear-history" class="btn btn-danger-outline btn-sm" onclick="confirmClearAllHistory()">
+              🗑️ Xóa tất cả
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty History State -->
+        <div id="history-empty" class="card card-centered hidden">
+          <div class="state-icon">📭</div>
+          <h3>Bạn chưa có lịch sử đo nào trên thiết bị này</h3>
+          <p class="card-sub">Thực hiện phép đo tốc độ mạng đầu tiên — kết quả sẽ tự động lưu cục bộ tại đây để bạn tra cứu cả khi ngoại tuyến.</p>
+          <button class="btn btn-cta" onclick="navigateTo('measure')">⚡ Đo mạng ngay</button>
+        </div>
+
+        <!-- Desktop Table (Expandable Accordion Rows) -->
+        <div id="history-table-wrap" class="card table-card">
+          <div class="table-hint-bar">💡 Bấm vào một dòng bất kỳ để xem chi tiết cả 4 chỉ số và đánh giá bạn đã gửi.</div>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th style="width:36px;"></th>
+                <th>Thời gian</th>
+                <th>Nhà mạng &amp; Kết nối</th>
+                <th>Khu vực</th>
+                <th>Tải xuống</th>
+                <th>Tải lên</th>
+                <th>Độ trễ / Ổn định</th>
+                <th>Trạng thái</th>
+                <th style="width:60px; text-align:center;">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div id="history-cards-wrap" class="history-cards-mobile"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== APP FOOTER (LIÊN HỆ & GÓP Ý — HIỆN Ở WU-S01 & WU-S03) ========== -->
+  <footer id="app-footer" class="app-footer" role="contentinfo">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong id="footer-brand-trigger" title="Net Survey">Net Survey</strong> <span class="text-muted">· Đề tài N2.3 — Khảo sát chất lượng mạng trên bản đồ</span>
+      </div>
+      <div class="footer-contact">
+        <span>✉️ Liên hệ &amp; Góp ý:</span>
+        <a href="mailto:contact@netsurvey.vn" class="mono footer-email">contact@netsurvey.vn</a>
+        <button type="button" class="btn btn-outline btn-xs" onclick="copyContactEmail()" title="Sao chép địa chỉ email liên hệ">📋 Sao chép</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========== MOBILE BOTTOM NAVIGATION (≤ 767px) ========== -->
+  <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
+    <button class="mb-tab active" data-screen="measure" onclick="navigateTo('measure')">
+      <span>⚡</span><small>Đo mạng</small>
+    </button>
+    <button class="mb-tab" data-screen="map" onclick="navigateTo('map')">
+      <span>🗺️</span><small>Bản đồ</small>
+    </button>
+    <button class="mb-tab" data-screen="history" onclick="navigateTo('history')">
+      <span>🕒</span><small>Lịch sử</small>
+    </button>
+  </nav>
+
+  <!-- ======================================================
+       MODALS (WU-M01 → WU-M04)
+       ====================================================== -->
+
+  <!-- WU-M01: First-Time Privacy Consent Modal -->
+  <div id="modal-consent" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="modal-card modal-md">
+      <div class="modal-icon">🛡️</div>
+      <h2 id="consent-title" class="modal-title">Quyền riêng tư của bạn tại Net Survey</h2>
+      <p class="modal-lead">
+        Trước khi đo tốc độ mạng, hãy xác nhận bạn đồng ý chia sẻ ẩn danh kết quả đo và đánh giá trải nghiệm (nếu có) để góp phần xây dựng bản đồ chất lượng mạng cộng đồng.
+      </p>
+      <ul class="consent-list">
+        <li>✅ <strong>Không cần đăng nhập</strong> và không thu thập họ tên, số điện thoại hay email.</li>
+        <li>✅ <strong>Không lưu địa chỉ IP gốc</strong> và <strong>không lưu vị trí nhà chính xác</strong> (chỉ ghi nhận khu vực hình lục giác rộng khoảng 175 m quanh bạn).</li>
+        <li>✅ <strong>Chia sẻ vị trí là tùy chọn</strong> — bạn có thể tự chọn ô khu vực trên bản đồ hoặc không chia sẻ vị trí.</li>
+        <li>✅ Bản đồ chỉ hiển thị khu vực khi có ít nhất <strong>5 lượt đo</strong> để bảo vệ sự ẩn danh của bạn.</li>
+      </ul>
+      <div class="consent-policy-link">
+        <a href="#" onclick="openModal('modal-policy'); return false;">📄 Đọc Chính sách quyền riêng tư chi tiết (Nghị định 13/2023/NĐ-CP)</a>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-cta" onclick="acceptConsent()">✓ Tôi đồng ý &amp; Bắt đầu</button>
+        <button class="btn btn-outline" onclick="declineConsentToMap()">Chỉ xem bản đồ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WU-M02: Privacy Policy Modal -->
+  <div id="modal-policy" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="policy-title" onclick="handleBackdropClose(event, 'modal-policy')">
+    <div class="modal-card modal-lg">
+      <div class="modal-header-row">
+        <h2 id="policy-title" class="modal-title" style="margin:0;">Chính sách quyền riêng tư</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-policy')">✕</button>
+      </div>
+      <div class="policy-scroll">
+        <h4>1. Đơn vị thực hiện</h4>
+        <p>Nhóm sinh viên thực hiện đề tài N2.3 — Học kỳ Doanh nghiệp (Trường ĐH Giao thông Vận tải TP.HCM), phục vụ đánh giá chất lượng kết nối mạng cộng đồng.</p>
+        <h4>2. Thông tin được ghi nhận khi bạn đo mạng</h4>
+        <p>4 chỉ số tốc độ mạng (Tải xuống, Tải lên, Độ trễ, Độ ổn định), thông tin bạn tự chọn (nhà mạng, cách kết nối), khu vực đã làm mờ (ô lục giác ~175 m và Phường/Xã tương ứng), mã chống spam đã mã hóa một chiều (không suy ngược ra địa chỉ IP), loại thiết bị và đánh giá trải nghiệm (nếu bạn chọn gửi).</p>
+        <h4>3. Cam kết không thu thập</h4>
+        <p>Tuyệt đối không lưu địa chỉ IP gốc, không lưu vị trí GPS chính xác, không yêu cầu tài khoản, không thu thập họ tên, số điện thoại hay email.</p>
+        <h4>4. Bảo vệ ẩn danh trên bản đồ</h4>
+        <p>Khu vực có dưới 5 lượt đo hoàn tất sẽ không hiển thị trên bản đồ. Mức độ hài lòng trung bình chỉ hiển thị khi có ít nhất 5 lượt đánh giá.</p>
+        <h4>5. Thời gian lưu trữ</h4>
+        <p>Dữ liệu thống kê ẩn danh được lưu giữ phục vụ nghiên cứu và cải thiện chất lượng mạng. Lịch sử đo trên trình duyệt thuộc quyền quản lý của bạn và có thể xóa bất kỳ lúc nào.</p>
+        <h4>6. Liên hệ &amp; Góp ý</h4>
+        <p>Mọi thắc mắc về quyền riêng tư hoặc góp ý cho ứng dụng, vui lòng liên hệ nhóm qua email: <a href="mailto:contact@netsurvey.vn" class="mono">contact@netsurvey.vn</a>.</p>
+      </div>
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="closeModal('modal-policy')">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WU-M03: Manual 3-Step H3 Grid Picker Map Modal (DL-055) -->
+  <div id="modal-ward-picker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ward-picker-title" onclick="handleBackdropClose(event, 'modal-ward-picker')">
+    <div class="modal-card modal-lg">
+      <div class="modal-header-row">
+        <div>
+          <h2 id="ward-picker-title" class="modal-title" style="margin:0;">Chọn khu vực trên bản đồ (3 bước)</h2>
+          <p class="card-sub">Bước 1–2: Chọn Phường/Xã trên bản đồ · Bước 3: Chạm vào 1 ô lục giác ~175 m nơi bạn đang ở (không lưu địa chỉ nhà).</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-ward-picker')">✕</button>
+      </div>
+      <div class="ward-picker-grid">
+        <div class="picker-toolbar">
+          <span id="picker-step-badge" class="badge badge-aqua">Bước 1/3: Chọn Tỉnh/TP</span>
+          <div class="picker-controls">
+            <select id="picker-prov-select" class="form-control form-control-sm" onchange="pickerSelectProvince(this.value)">
+              <option value="">-- Chọn Tỉnh / Thành phố --</option>
+            </select>
+            <input id="picker-ward-search" type="search" class="form-control form-control-sm" placeholder="🔍 Tìm Phường/Xã..." oninput="filterPickerWardOptions()" disabled />
+            <select id="picker-ward-select" class="form-control form-control-sm" onchange="pickerSelectWard(this.value)" disabled>
+              <option value="">-- Chọn Phường / Xã --</option>
+            </select>
+            <button type="button" id="picker-back-btn" class="btn btn-outline btn-sm hidden" onclick="pickerStepBack()">← Quay lại</button>
+          </div>
+        </div>
+        <div class="ward-picker-map">
+          <div id="picker-leaflet-map" class="picker-leaflet-host"></div>
+          <div id="picker-map-hint" class="picker-map-hint hidden"></div>
+        </div>
+        <div class="ward-picker-selected">
+          Khu vực đang chọn: <strong id="ward-picker-label">Chưa chọn (hãy chọn Tỉnh/TP → Phường/Xã rồi chạm 1 ô ~175 m trên bản đồ)</strong>
+        </div>
+      </div>
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeModal('modal-ward-picker')">Hủy</button>
+        <button id="btn-confirm-ward" class="btn btn-primary" onclick="confirmWardPicker()" disabled>Xác nhận vị trí (~175 m)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WU-M04: Confirmation Modal -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" onclick="handleBackdropClose(event, 'modal-confirm')">
+    <div class="modal-card modal-sm">
+      <h3 id="confirm-title" class="modal-title">Xác nhận thao tác</h3>
+      <p id="confirm-message" class="card-sub" style="margin-top:8px;"></p>
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">Hủy bỏ</button>
+        <button id="confirm-ok-btn" class="btn btn-danger">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WU-M05: Glossary / Giải thích thuật ngữ -->
+  <div id="modal-glossary" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="glossary-title" onclick="handleBackdropClose(event, 'modal-glossary')">
+    <div class="modal-card modal-lg">
+      <div class="modal-header-row">
+        <div>
+          <h2 id="glossary-title" class="modal-title" style="margin:0;">📖 Giải thích các chỉ số dễ hiểu</h2>
+          <p class="card-sub">Hiểu nhanh ý nghĩa từng con số đo tốc độ mạng và cách Net Survey bảo vệ quyền riêng tư của bạn.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-glossary')">✕</button>
+      </div>
+      <div class="glossary-grid">
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#0c7eb4;">⬇️ Tải xuống (Download) — tính bằng Mbps</div>
+          <p>Tốc độ nhận dữ liệu từ Internet về máy bạn. Số càng cao thì xem video HD/4K, tải ứng dụng và mở trang web càng nhanh.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#4A8990;">⬆️ Tải lên (Upload) — tính bằng Mbps</div>
+          <p>Tốc độ gửi dữ liệu từ máy bạn lên Internet. Quan trọng khi gọi video (Zoom/Meet), gửi file nặng, sao lưu ảnh hoặc livestream.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#0B5E73;">⚡ Độ trễ (Ping) — tính bằng ms</div>
+          <p>Thời gian tín hiệu đi từ máy bạn đến máy chủ và quay lại (tính bằng mili-giây). <strong>Càng thấp càng tốt</strong> — Ping cao khiến chơi game bị trễ lệnh, gọi video bị lệch tiếng.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#B45309;">〰️ Độ ổn định (Jitter) — tính bằng ms</div>
+          <p>Mức độ dao động (lúc nhanh lúc chậm) của Ping. <strong>Càng thấp kết nối càng ổn định</strong>; Jitter cao gây giật khung hình khi họp trực tuyến hoặc chơi game.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term">🔌 FTTH — Cáp quang trực tiếp</div>
+          <p>Viết tắt của <em>Fiber To The Home</em>: đường truyền cáp quang kéo thẳng đến modem nhà/văn phòng (dù bạn kết nối điện thoại bằng Wi-Fi hay cắm dây LAN).</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term">📍 Khu vực ~175 m — Vị trí được làm mờ</div>
+          <p>Thay vì gửi vị trí chính xác, thiết bị của bạn chỉ gửi đi một ô lục giác có cạnh khoảng 175 m quanh bạn (dù bật định vị hay tự chạm trên bản đồ), nên không ai biết được địa chỉ nhà của bạn. Ranh giới thống kê tuân thủ 34 Tỉnh/TP &amp; 3.321 Phường/Xã mới; nhãn tên đường trên nền bản đồ do nguồn bản đồ quốc tế cung cấp.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#6D28D9;">🟣 Chạm giới hạn của máy chủ đo</div>
+          <p>Khi tốc độ của bạn gần bằng mức tối đa máy chủ đo có thể cung cấp (ví dụ: từ 95 Mbps trở lên khi máy chủ giới hạn 100 Mbps). Tốc độ thật của bạn có thể còn cao hơn, nên kết quả này không được dùng để tính trung bình trên bản đồ.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term" style="color:#B45309;">🟡 Lượt đo một phần</div>
+          <p>Lượt đo bị dừng trước khi đo xong cả 4 chỉ số. Các chỉ số đã đo xong vẫn được ghi nhận và góp vào thống kê khi khu vực đã có đủ dữ liệu.</p>
+        </div>
+        <div class="glossary-item">
+          <div class="gl-term">🔒 Quy tắc ẩn danh (từ 5 lượt đo)</div>
+          <p>Bản đồ chỉ hiện khu vực có ít nhất 5 lượt đo hoàn tất và ít nhất 5 lượt đánh giá (với điểm hài lòng) để bảo vệ quyền riêng tư, không làm lộ thông tin cá nhân của người đo.</p>
+        </div>
+      </div>
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="closeModal('modal-glossary')">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/h3-js@4.1.0/dist/h3-js.umd.js"></script>
+  <script src="geo-bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+# --- Tài liệu cá nhân, báo cáo & file nháp ở root ---
+*.docx
+*.zip
+/*.md
+!README.md
+!AGENTS.md
+/son-deliverables/
+/docs/daily-reports/
+/docs/weekly-reports/
+
+# --- Dữ liệu seed nặng & GeoJSON (tái tạo bằng: python data-seeds/scripts/build_all_seeds.py) ---
+/data-seeds/geojson_by_province/
+/data-seeds/sql/02_seed_administrative_units_gis.sql
+/data-seeds/sql/03_seed_public_ookla.sql
+/data-seeds/sql/04_seed_simulated_demo.sql
+
+# --- Bí mật & biến môi trường ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Frontend (React / Vite / Node) ---
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Backend (Java / Spring Boot / Maven / Gradle) ---
+target/
+.gradle/
+build/
+*.jar
+*.war
+*.class
+*.log
+
+# --- Python (Seed scripts) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- IDE, OS & Công cụ ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+graphify-out/
