@@ -7,6 +7,8 @@
 /son-deliverables/
 /docs/daily-reports/
 /docs/weekly-reports/
+/docs/archive/
+/docs/references/
 
 # --- Dữ liệu seed nặng & GeoJSON (tái tạo bằng: python data-seeds/scripts/build_all_seeds.py) ---
 /data-seeds/geojson_by_province/
@@ -55,4 +57,5 @@ Thumbs.db
 desktop.ini
 *.tmp
 *.bak
+~$*
 graphify-out/

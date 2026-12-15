@@ -337,7 +337,7 @@ function addBaseTileLayerWithFallback(leafletMap) {
 
 // Phủ lớp làm mờ nhẹ ngoài lãnh thổ Việt Nam (34 Tỉnh/TP & Hoàng Sa - Trường Sa) để nổi bật bản đồ chữ S
 let cachedVnHoles = null;
-function addVietnamHighlightMask(leafletMap) {
+function addVietnamHighlightMask(leafletMap, { drawStroke = true } = {}) {
   if (!leafletMap || !GEO_DATA.provincesGeoJson || !GEO_DATA.provincesGeoJson.features) return null;
   if (!cachedVnHoles) {
     cachedVnHoles = [];
@@ -356,7 +356,7 @@ function addVietnamHighlightMask(leafletMap) {
   const worldRing = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
   const maskPoly = L.polygon([worldRing, ...cachedVnHoles], {
     interactive: false,
-    stroke: true,
+    stroke: drawStroke,
     color: '#6da4aa',
     weight: 1.0,
     opacity: 0.55,
@@ -386,19 +386,33 @@ function getNationalViewConfig() {
 }
 
 let userLeafletMap = null;
+let userProvinceOutlineLayer = null;
 let userDataLayer = null;
 let userBoundaryLayer = null;
+let userHighlightLayer = null;
 let userSovereigntyLayer = null;
 let lastRenderedUserH3Res = 4;
+let lastRenderedDataWardCodes = new Set();
+let userViewportBoundaryTimer = null;
+const AUTO_WARD_BOUNDARY_MIN_ZOOM = 9.5;
 let lastClusterCoordsMap = new Map();
+let mapFocusRequestSeq = 0;
 let pickerLeafletMap = null;
 let pickerBaseLayer = null;
 let pickerHexLayer = null;
+let pickerPreviewHexLayer = null;
 let pickerSelectedHexLayer = null;
+let pickerPendingBoundaryChoice = null;
 let pickerSovereigntyLayer = null;
 let pickerActiveWardFeature = null;
 let pickerCachedSmallCells = null;
-let pickerStep = 1; // 1 = 34 Tỉnh, 2 = Phường/Xã của 1 Tỉnh, 3 = Chạm ô ~175m
+let pickerStep = 1; // 1 = Toàn quốc (34 Tỉnh), 2 = Phường/Xã của 1 Tỉnh (dự phòng), 3 = Chạm ô ~175m
+let pickerCurrentProvCode = '';
+let pickerRequestSeq = 0;
+let pickerAllWardsCache = null;
+let pickerDropdownResults = [];
+let pickerDropdownActiveIdx = -1;
+let pickerSelectedDisplayText = '';
 
 function createSovereigntyLayer(leafletMap) {
   const grp = L.layerGroup();
@@ -462,7 +476,14 @@ function getWardH3Cells(wardFeature) {
   return Array.from(cellSet);
 }
 
-const loadedFullProvinceWards = new Set(['79', '01', '48']);
+const loadedFullProvinceWards = new Set(
+  PROVINCES_SAMPLE
+    .filter((p) => {
+      const fc = GEO_DATA.wardsGeoJsonByProvince && GEO_DATA.wardsGeoJsonByProvince[p.code];
+      return fc && Array.isArray(fc.features) && Array.isArray(p.wards) && p.wards.length > 0 && fc.features.length >= p.wards.length;
+    })
+    .map((p) => p.code)
+);
 
 async function ensureProvinceWardsGeoJson(provCode) {
   if (!provCode || provCode === 'ALL') return null;
@@ -538,19 +559,29 @@ const state = {
 document.addEventListener('DOMContentLoaded', () => {
   initQaVisibility();
   initProvinces();
-  initMapPanZoom();
   initSurveyActivityChips();
   loadConsentState();
   loadRememberedConnection();
   loadHistory();
   loadPersistedLiveBuckets();
   restoreActiveSessionIfValid();
-  renderMap();
   renderHistory();
   validateSetupForm();
 
   if (!state.consented) {
     openModal('modal-consent');
+  }
+
+  const repositionMapDd = () => {
+    const dd = document.getElementById('filter-ward-dropdown');
+    if (dd && !dd.classList.contains('hidden')) positionMapWardDropdown();
+  };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', repositionMapDd);
+  }
+  const mapSidebar = document.getElementById('map-sidebar');
+  if (mapSidebar) {
+    mapSidebar.addEventListener('scroll', repositionMapDd, { passive: true });
   }
 });
 
@@ -567,65 +598,255 @@ function initProvinces() {
   populateMapWards();
 }
 
+let mapWardDropdownResults = [];
+let mapWardDropdownActiveIdx = -1;
+let mapWardSelectedDisplayText = '';
+let mapRegionRequestSeq = 0;
+
 function populateMapWards() {
-  const provCode = document.getElementById('filter-province').value;
+  const wardInput = document.getElementById('filter-ward');
   const searchEl = document.getElementById('filter-ward-search');
-  if (searchEl) searchEl.value = '';
-  filterMapWardOptions();
-  if (searchEl) searchEl.disabled = (provCode === 'ALL');
+  if (wardInput) wardInput.value = 'ALL';
+  mapWardSelectedDisplayText = '';
+  if (searchEl) {
+    searchEl.value = '';
+    searchEl.disabled = false;
+  }
+  syncMapWardClearBtn();
+  closeMapWardDropdown();
 }
 
-function filterMapWardOptions() {
-  const provCode = document.getElementById('filter-province').value;
-  const wardSelect = document.getElementById('filter-ward');
-  const prevVal = wardSelect.value;
-  const query = stripViTones(document.getElementById('filter-ward-search')?.value || '');
-  wardSelect.innerHTML = '<option value="ALL">-- Tất cả Phường / Xã --</option>';
-  const prov = PROVINCES_SAMPLE.find((p) => p.code === provCode);
-  if (!prov) {
-    wardSelect.disabled = true;
+function syncMapWardClearBtn() {
+  const inputEl = document.getElementById('filter-ward-search');
+  const wardEl = document.getElementById('filter-ward');
+  const clearBtn = document.getElementById('filter-ward-search-clear');
+  if (clearBtn) {
+    const hasVal = !!(inputEl && inputEl.value.trim()) || !!(wardEl && wardEl.value !== 'ALL');
+    clearBtn.classList.toggle('hidden', !hasVal);
+  }
+}
+
+function closeMapWardDropdown() {
+  const dd = document.getElementById('filter-ward-dropdown');
+  const inputEl = document.getElementById('filter-ward-search');
+  if (dd) {
+    dd.classList.add('hidden');
+    dd.classList.remove('open-up');
+    dd.style.maxHeight = '';
+  }
+  if (inputEl) inputEl.setAttribute('aria-expanded', 'false');
+  mapWardDropdownActiveIdx = -1;
+}
+
+function positionMapWardDropdown() {
+  const dd = document.getElementById('filter-ward-dropdown');
+  const inputEl = document.getElementById('filter-ward-search');
+  if (!dd || !inputEl) return;
+  const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  const rect = inputEl.getBoundingClientRect();
+  const topLimit = window.innerWidth <= 767 ? 60 : 68;
+  const bottomLimit = window.innerWidth <= 767 ? Math.min(vh - 8, window.innerHeight - 64) : vh - 12;
+  const spaceBelow = bottomLimit - rect.bottom;
+  const spaceAbove = rect.top - topLimit;
+  const openUp = spaceBelow < 210 && spaceAbove > spaceBelow;
+  dd.classList.toggle('open-up', openUp);
+  const avail = Math.max(120, Math.min(240, (openUp ? spaceAbove : spaceBelow) - 10));
+  dd.style.maxHeight = `${Math.floor(avail)}px`;
+}
+
+function renderMapWardDropdown(forceEmptyQuery = false) {
+  const dd = document.getElementById('filter-ward-dropdown');
+  const inputEl = document.getElementById('filter-ward-search');
+  if (!dd || !inputEl) return;
+
+  const provCode = document.getElementById('filter-province')?.value || 'ALL';
+  const rawQuery = forceEmptyQuery ? '' : inputEl.value;
+  const trimmed = rawQuery.trim();
+  syncMapWardClearBtn();
+
+  if (!trimmed) {
+    if (provCode !== 'ALL') {
+      const provWards = getPickerAllWards().filter((w) => w.provCode === provCode);
+      const provName = provWards[0]?.provName || provCode;
+      const preview = provWards.slice(0, 20);
+      mapWardDropdownResults = preview;
+      mapWardDropdownActiveIdx = -1;
+      const allBtnHtml = `
+        <button type="button" class="picker-ward-option pwo-all-option" role="option" aria-selected="false"
+          onmousedown="event.preventDefault(); selectMapWardFromDropdown(-1)">
+          -- Tất cả Phường / Xã tại ${escapeHtml(provName)} --
+        </button>`;
+      const itemsHtml = preview
+        .map((it, idx) => buildWardOptionHtml(it, '', idx, false, `selectMapWardFromDropdown(${idx})`))
+        .join('');
+      const moreHtml = provWards.length > 20
+        ? `<div class="picker-dropdown-meta">Đang hiện 20 / ${provWards.length} Phường/Xã tại ${escapeHtml(provName)} — gõ tên để lọc hoặc tìm toàn quốc.</div>`
+        : '';
+      dd.innerHTML = `${allBtnHtml}<div class="picker-dropdown-meta">Phường/Xã tại <strong>${escapeHtml(provName)}</strong> (gõ để tìm toàn quốc)</div>${itemsHtml}${moreHtml}`;
+    } else {
+      mapWardDropdownResults = [];
+      mapWardDropdownActiveIdx = -1;
+      dd.innerHTML = '<div class="picker-dropdown-empty">Gõ tên Phường/Xã trên toàn quốc (VD: <em>Sài Gòn</em>, <em>Tân An</em>, <em>Ba Đình</em>...) hoặc chọn Tỉnh/TP ở trên.</div>';
+    }
+    dd.classList.remove('hidden');
+    positionMapWardDropdown();
+    inputEl.setAttribute('aria-expanded', 'true');
     return;
   }
-  const filtered = query ? prov.wards.filter((w) => stripViTones(w.name).includes(query)) : prov.wards;
-  filtered.forEach((w) => {
-    const opt = document.createElement('option');
-    opt.value = w.code;
-    opt.textContent = w.name;
-    wardSelect.appendChild(opt);
+
+  const preferredProv = provCode !== 'ALL' ? provCode : '';
+  const { items, total } = searchPickerWards(trimmed, 20, preferredProv);
+  mapWardDropdownResults = items;
+  mapWardDropdownActiveIdx = items.length ? 0 : -1;
+
+  if (total === 0) {
+    dd.innerHTML = '<div class="picker-dropdown-empty">Không tìm thấy Phường/Xã phù hợp. Hãy thử bỏ dấu hoặc nhập thêm tên Tỉnh/TP.</div>';
+  } else {
+    const rowsHtml = items
+      .map((it, idx) => buildWardOptionHtml(it, trimmed, idx, idx === mapWardDropdownActiveIdx, `selectMapWardFromDropdown(${idx})`))
+      .join('');
+    const metaHtml = total > items.length
+      ? `<div class="picker-dropdown-meta">Đang hiện ${items.length} / ${total} kết quả phù hợp — gõ thêm tên Phường/Xã hoặc Tỉnh/TP để thu hẹp.</div>`
+      : '';
+    dd.innerHTML = rowsHtml + metaHtml;
+  }
+
+  dd.classList.remove('hidden');
+  positionMapWardDropdown();
+  inputEl.setAttribute('aria-expanded', 'true');
+}
+
+function updateMapWardDropdownActiveOption() {
+  const dd = document.getElementById('filter-ward-dropdown');
+  if (!dd) return;
+  const opts = dd.querySelectorAll('.picker-ward-option[data-idx]');
+  opts.forEach((btn) => {
+    const idx = Number(btn.dataset.idx);
+    const active = idx === mapWardDropdownActiveIdx;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) btn.scrollIntoView({ block: 'nearest' });
   });
-  if (prevVal && filtered.some((w) => w.code === prevVal)) wardSelect.value = prevVal;
-  wardSelect.disabled = false;
+}
+
+async function selectMapWardFromDropdown(idx) {
+  if (idx === -1) {
+    clearMapWardSelection(false);
+    return;
+  }
+  const item = mapWardDropdownResults[idx];
+  if (!item) return;
+
+  const reqId = ++mapRegionRequestSeq;
+  const provEl = document.getElementById('filter-province');
+  const wardEl = document.getElementById('filter-ward');
+  const searchEl = document.getElementById('filter-ward-search');
+
+  if (provEl) provEl.value = item.provCode;
+  if (wardEl) wardEl.value = item.wardCode;
+  mapWardSelectedDisplayText = `${item.wardName} — ${item.provName}`;
+  if (searchEl) searchEl.value = mapWardSelectedDisplayText;
+  syncMapWardClearBtn();
+  closeMapWardDropdown();
+
+  clearUserHighlightLayer();
+  await ensureProvinceWardsGeoJson(item.provCode);
+  if (reqId !== mapRegionRequestSeq) return;
+  renderMap(true);
+}
+
+function handleMapWardSearchInput() {
+  mapWardSelectedDisplayText = '';
+  const inputEl = document.getElementById('filter-ward-search');
+  const wardEl = document.getElementById('filter-ward');
+  if (inputEl && !inputEl.value.trim() && wardEl && wardEl.value !== 'ALL') {
+    wardEl.value = 'ALL';
+    clearUserHighlightLayer();
+    renderMap(true);
+  }
+  renderMapWardDropdown(false);
+}
+
+function handleMapWardSearchFocus() {
+  const inputEl = document.getElementById('filter-ward-search');
+  if (!inputEl) return;
+  if (window.innerWidth <= 767) {
+    inputEl.scrollIntoView({ block: 'start', behavior: 'auto' });
+    setTimeout(() => {
+      const dd = document.getElementById('filter-ward-dropdown');
+      if (dd && !dd.classList.contains('hidden')) positionMapWardDropdown();
+    }, 120);
+  }
+  if (mapWardSelectedDisplayText && inputEl.value === mapWardSelectedDisplayText) {
+    inputEl.select();
+    renderMapWardDropdown(true);
+    return;
+  }
+  renderMapWardDropdown(false);
+}
+
+function clearMapWardSelection(keepFocus = false) {
+  mapRegionRequestSeq++;
+  const wardEl = document.getElementById('filter-ward');
+  const searchEl = document.getElementById('filter-ward-search');
+  if (wardEl) wardEl.value = 'ALL';
+  mapWardSelectedDisplayText = '';
+  if (searchEl) {
+    searchEl.value = '';
+    if (keepFocus) searchEl.focus();
+  }
+  syncMapWardClearBtn();
+  closeMapWardDropdown();
+  clearUserHighlightLayer();
+  renderMap(true);
+}
+
+function handleMapWardSearchKeydown(ev) {
+  const dd = document.getElementById('filter-ward-dropdown');
+  const isOpen = dd && !dd.classList.contains('hidden');
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    if (!isOpen) { renderMapWardDropdown(false); return; }
+    if (mapWardDropdownResults.length) {
+      mapWardDropdownActiveIdx = mapWardDropdownActiveIdx < 0
+        ? 0
+        : (mapWardDropdownActiveIdx + 1) % mapWardDropdownResults.length;
+      updateMapWardDropdownActiveOption();
+    }
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    if (!isOpen) { renderMapWardDropdown(false); return; }
+    if (mapWardDropdownResults.length) {
+      mapWardDropdownActiveIdx = mapWardDropdownActiveIdx <= 0
+        ? mapWardDropdownResults.length - 1
+        : mapWardDropdownActiveIdx - 1;
+      updateMapWardDropdownActiveOption();
+    }
+  } else if (ev.key === 'Enter') {
+    if (isOpen && mapWardDropdownResults.length) {
+      ev.preventDefault();
+      const targetIdx = mapWardDropdownActiveIdx >= 0 ? mapWardDropdownActiveIdx : 0;
+      selectMapWardFromDropdown(targetIdx);
+    }
+  } else if (ev.key === 'Escape') {
+    if (isOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeMapWardDropdown();
+    }
+  }
 }
 
 async function handleMapProvinceChange() {
+  const reqId = ++mapRegionRequestSeq;
   populateMapWards();
+  clearUserHighlightLayer();
   const provCode = document.getElementById('filter-province').value;
   if (provCode && provCode !== 'ALL') {
     await ensureProvinceWardsGeoJson(provCode);
   }
+  if (reqId !== mapRegionRequestSeq) return;
   renderMap(true);
-}
-
-function handleMapWardChange() {
-  renderMap(true);
-}
-
-function populateWards(provId, wardId) {
-  const provCode = document.getElementById(provId).value;
-  const wardSelect = document.getElementById(wardId);
-  wardSelect.innerHTML = '<option value="">-- Chọn Phường / Xã --</option>';
-  const prov = PROVINCES_SAMPLE.find((p) => p.code === provCode);
-  if (!prov) {
-    wardSelect.disabled = true;
-    return;
-  }
-  prov.wards.forEach((w) => {
-    const opt = document.createElement('option');
-    opt.value = w.code;
-    opt.textContent = w.name;
-    wardSelect.appendChild(opt);
-  });
-  wardSelect.disabled = false;
 }
 
 function initSurveyActivityChips() {
@@ -690,11 +911,18 @@ function navigateTo(screenName, skipMapFit = false) {
   if (footer) footer.classList.toggle('hidden', screenName === 'map');
 
   if (screenName === 'map' && !skipMapFit) {
-    setTimeout(() => {
-      ensureUserLeafletMap();
-      if (userLeafletMap) userLeafletMap.invalidateSize();
-      renderMap(true);
-    }, 60);
+    const reqId = ++mapFocusRequestSeq;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (reqId !== mapFocusRequestSeq || state.currentScreen !== 'map') return;
+        ensureUserLeafletMap();
+        if (userLeafletMap) {
+          userLeafletMap.stop();
+          userLeafletMap.invalidateSize({ animate: false, pan: false });
+        }
+        renderMap(true);
+      });
+    });
   }
   if (screenName === 'history') renderHistory();
 }
@@ -845,8 +1073,14 @@ function requestSimulatedGps() {
         showToast('Vị trí hiện tại ngoài phạm vi Việt Nam — đã dùng khu vực mẫu tại Phường Sài Gòn.');
         return;
       }
-      const resolved = await resolveAdminUnitFromLatLng(lat, lng);
-      applyGpsResult(resolved, false);
+      let targetLat = lat;
+      let targetLng = lng;
+      if (typeof h3 !== 'undefined') {
+        const h3Idx = h3.latLngToCell(lat, lng, 9);
+        [targetLat, targetLng] = h3.cellToLatLng(h3Idx);
+      }
+      const resolved = await resolveAdminUnitFromLatLng(targetLat, targetLng);
+      applyGpsResult({ ...resolved, lat: targetLat, lng: targetLng }, false);
       showToast('Đã xác định khu vực ~175 m trực tiếp trên thiết bị của bạn.');
     },
     () => {
@@ -855,16 +1089,6 @@ function requestSimulatedGps() {
     },
     { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
   );
-}
-
-function resetManualCell() {
-  state.manualH3Index = null;
-  state.manualLocation = null;
-  const el = document.getElementById('manual-cell-status');
-  if (el) {
-    el.className = 'gps-chip';
-    el.textContent = 'Chưa chọn vị trí — chọn Tỉnh/TP → Phường/Xã → Ô ~175 m';
-  }
 }
 
 function setPickerMapHint(msg) {
@@ -879,26 +1103,416 @@ function setPickerMapHint(msg) {
   }
 }
 
-function filterPickerWardOptions() {
-  const provCode = document.getElementById('picker-prov-select').value;
-  const wSel = document.getElementById('picker-ward-select');
-  const prevVal = wSel.value;
-  const query = stripViTones(document.getElementById('picker-ward-search')?.value || '');
-  wSel.innerHTML = '<option value="">-- Chọn Phường / Xã --</option>';
-  const provObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
-  if (!provObj) {
-    wSel.disabled = true;
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizePickerWardName(name) {
+  return String(name || '').replace(/^xã\s+/u, 'Xã ').trim();
+}
+
+function extractWardCoreName(wardName) {
+  return String(wardName || '')
+    .replace(/^(Phường|Xã|Đặc khu|Thị trấn)\s+/iu, '')
+    .trim();
+}
+
+const PROV_SEARCH_ALIASES = {
+  '79': ['hcm', 'tphcm'],
+  '01': ['hn'],
+  '92': ['ct'],
+  '31': ['hp'],
+};
+
+function getPickerAllWards() {
+  if (pickerAllWardsCache) return pickerAllWardsCache;
+  const exactCounts = new Map();
+  const coreCounts = new Map();
+  const rawItems = [];
+
+  PROVINCES_SAMPLE.forEach((p) => {
+    (p.wards || []).forEach((w) => {
+      const wardName = normalizePickerWardName(w.name);
+      const coreName = extractWardCoreName(wardName);
+      const exactKey = wardName.toLowerCase();
+      const coreKey = coreName.toLowerCase();
+      exactCounts.set(exactKey, (exactCounts.get(exactKey) || 0) + 1);
+      coreCounts.set(coreKey, (coreCounts.get(coreKey) || 0) + 1);
+      rawItems.push({
+        wardCode: w.code,
+        wardName,
+        provCode: p.code,
+        provName: p.name,
+        coreName,
+        exactKey,
+        coreKey,
+      });
+    });
+  });
+
+  pickerAllWardsCache = rawItems.map((it) => {
+    const dupCount = Math.max(exactCounts.get(it.exactKey) || 1, coreCounts.get(it.coreKey) || 1);
+    const wardLower = it.wardName.toLowerCase();
+    const coreLower = it.coreName.toLowerCase();
+    const provLower = it.provName.toLowerCase();
+    const wardNorm = stripViTones(it.wardName);
+    const coreNorm = stripViTones(it.coreName);
+    const provNorm = stripViTones(it.provName);
+    const provShortWords = provNorm.replace(/^(thanh pho|tinh)\s+/, '').split(/\s+/).filter(Boolean);
+    const wardWords = wardNorm.split(/\s+/).filter(Boolean);
+    const coreWords = coreNorm.split(/\s+/).filter(Boolean);
+    const dynamicProvAliases = [];
+    if (provNorm.startsWith('thanh pho ')) dynamicProvAliases.push('tp');
+    if (provNorm.includes('da nang') || provNorm.includes('dong nai')) dynamicProvAliases.push('dn');
+    const provWords = [
+      ...provShortWords,
+      ...(PROV_SEARCH_ALIASES[it.provCode] || []),
+      ...dynamicProvAliases,
+    ];
+    return {
+      wardCode: it.wardCode,
+      wardName: it.wardName,
+      provCode: it.provCode,
+      provName: it.provName,
+      wardLower,
+      coreLower,
+      wardNorm,
+      coreNorm,
+      provNorm,
+      wardWords,
+      coreWords,
+      fullWords: [...wardWords, ...provWords],
+      accentWords: `${wardLower} ${provLower}`.split(/\s+/).filter(Boolean),
+      fullNorm: `${wardNorm} ${provNorm}`,
+      isDuplicate: dupCount > 1,
+      dupCount,
+    };
+  });
+  return pickerAllWardsCache;
+}
+
+function matchTokenInWords(words, token, isLastToken) {
+  if (isLastToken) return words.some((w) => w.startsWith(token));
+  return words.some((w) => w === token);
+}
+
+function allTokensMatchWords(words, tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (!matchTokenInWords(words, tokens[i], i === tokens.length - 1)) return false;
+  }
+  return true;
+}
+
+function searchPickerWards(rawQuery, limit = 20, preferredProvCode = pickerCurrentProvCode) {
+  const all = getPickerAllWards();
+  const qClean = String(rawQuery || '').replace(/[-–—,/]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const qLower = qClean.toLowerCase();
+  const qNorm = stripViTones(qClean);
+  if (!qNorm) return { items: [], total: 0 };
+
+  const tokens = qNorm.split(/\s+/).filter(Boolean);
+  const accentTokens = qLower.split(/\s+/).filter(Boolean);
+  const scored = [];
+
+  all.forEach((it) => {
+    let tier = -1;
+    if (it.coreLower === qLower || it.wardLower === qLower) tier = 0;
+    else if (it.coreLower.startsWith(qLower) || it.wardLower.startsWith(qLower)) tier = 1;
+    else if (it.coreNorm === qNorm || it.wardNorm === qNorm) tier = 2;
+    else if (it.coreNorm.startsWith(qNorm) || it.wardNorm.startsWith(qNorm)) tier = 3;
+    else if (allTokensMatchWords(it.wardWords, tokens)) tier = 4;
+    else if (
+      tokens.length > 1 &&
+      allTokensMatchWords(it.fullWords, tokens) &&
+      tokens.some((tok, idx) => matchTokenInWords(it.coreWords, tok, idx === tokens.length - 1))
+    ) {
+      tier = 5;
+    }
+
+    if (tier !== -1) {
+      let accentHits = 0;
+      if (tier >= 4) {
+        for (let i = 0; i < accentTokens.length; i++) {
+          if (matchTokenInWords(it.accentWords, accentTokens[i], i === accentTokens.length - 1)) accentHits++;
+        }
+      }
+      scored.push({ it, tier, accentHits });
+    }
+  });
+
+  scored.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.accentHits !== b.accentHits) return b.accentHits - a.accentHits;
+    if (preferredProvCode) {
+      const aIn = a.it.provCode === preferredProvCode ? 0 : 1;
+      const bIn = b.it.provCode === preferredProvCode ? 0 : 1;
+      if (aIn !== bIn) return aIn - bIn;
+    }
+    const cmpW = a.it.wardName.localeCompare(b.it.wardName, 'vi');
+    if (cmpW !== 0) return cmpW;
+    return a.it.provName.localeCompare(b.it.provName, 'vi');
+  });
+
+  return {
+    items: scored.slice(0, limit).map((s) => s.it),
+    total: scored.length,
+  };
+}
+
+function highlightMatchHtml(text, rawQuery, isProvinceLine = false) {
+  const src = String(text || '');
+  const qNorm = stripViTones(String(rawQuery || '').replace(/[-–—,/]+/g, ' ').replace(/\s+/g, ' '));
+  if (!qNorm) return escapeHtml(src);
+
+  let normStr = '';
+  const origStartForNorm = [];
+  const origEndForNorm = [];
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    const normCh = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+    for (let k = 0; k < normCh.length; k++) {
+      normStr += normCh[k];
+      origStartForNorm.push(i);
+      origEndForNorm.push(i + 1);
+    }
+  }
+
+  const expandOrigEnd = (normIdxEnd) => {
+    let eIdx = origEndForNorm[normIdxEnd - 1];
+    while (eIdx < src.length && /[\u0300-\u036f]/.test(src[eIdx])) eIdx++;
+    return eIdx;
+  };
+
+  let provPrefixEnd = 0;
+  if (isProvinceLine) {
+    if (normStr.startsWith('thanh pho ')) provPrefixEnd = 10;
+    else if (normStr.startsWith('tinh ')) provPrefixEnd = 5;
+  }
+  const ranges = [];
+  let phrasePos = normStr.indexOf(qNorm, provPrefixEnd);
+  while (phrasePos !== -1) {
+    if (phrasePos === 0 || normStr[phrasePos - 1] === ' ') {
+      ranges.push([origStartForNorm[phrasePos], expandOrigEnd(phrasePos + qNorm.length)]);
+      break;
+    }
+    phrasePos = normStr.indexOf(qNorm, phrasePos + 1);
+  }
+
+  if (ranges.length === 0) {
+    const wordSpans = [];
+    const wordRe = /\S+/g;
+    let wm;
+    while ((wm = wordRe.exec(normStr)) !== null) {
+      wordSpans.push({ word: wm[0], start: wm.index, end: wm.index + wm[0].length });
+    }
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    tokens.forEach((tok, idx) => {
+      if (isProvinceLine && tok.length < 2) return;
+      const isLast = idx === tokens.length - 1;
+      wordSpans.forEach((ws) => {
+        if (isProvinceLine && ws.start < provPrefixEnd) return;
+        const matched = isLast ? ws.word.startsWith(tok) : ws.word === tok;
+        if (matched) {
+          const normEnd = Math.min(ws.end, ws.start + tok.length);
+          ranges.push([origStartForNorm[ws.start], expandOrigEnd(normEnd)]);
+        }
+      });
+    });
+  }
+
+  if (ranges.length === 0) return escapeHtml(src);
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [ranges[0]];
+  for (let i = 1; i < ranges.length; i++) {
+    const prev = merged[merged.length - 1];
+    if (ranges[i][0] <= prev[1]) {
+      prev[1] = Math.max(prev[1], ranges[i][1]);
+    } else {
+      merged.push(ranges[i]);
+    }
+  }
+
+  let out = '';
+  let cursor = 0;
+  merged.forEach(([s, e]) => {
+    out += escapeHtml(src.slice(cursor, s)) + `<mark>${escapeHtml(src.slice(s, e))}</mark>`;
+    cursor = e;
+  });
+  out += escapeHtml(src.slice(cursor));
+  return out;
+}
+
+function syncPickerSearchClearBtn() {
+  const inputEl = document.getElementById('picker-ward-search');
+  const clearBtn = document.getElementById('picker-ward-search-clear');
+  if (inputEl && clearBtn) {
+    clearBtn.classList.toggle('hidden', !inputEl.value.trim());
+  }
+}
+
+function closePickerWardDropdown() {
+  const dd = document.getElementById('picker-ward-dropdown');
+  const inputEl = document.getElementById('picker-ward-search');
+  if (dd) dd.classList.add('hidden');
+  if (inputEl) inputEl.setAttribute('aria-expanded', 'false');
+  pickerDropdownActiveIdx = -1;
+}
+
+function renderPickerWardDropdown(forceEmptyQuery = false) {
+  const dd = document.getElementById('picker-ward-dropdown');
+  const inputEl = document.getElementById('picker-ward-search');
+  if (!dd || !inputEl) return;
+
+  const rawQuery = forceEmptyQuery ? '' : inputEl.value;
+  const trimmed = rawQuery.trim();
+  syncPickerSearchClearBtn();
+
+  if (!trimmed) {
+    if (pickerCurrentProvCode) {
+      const provWards = getPickerAllWards().filter((w) => w.provCode === pickerCurrentProvCode);
+      const provName = provWards[0]?.provName || pickerCurrentProvCode;
+      const preview = provWards.slice(0, 20);
+      pickerDropdownResults = preview;
+      pickerDropdownActiveIdx = -1;
+      const itemsHtml = preview.map((it, idx) => buildPickerWardOptionHtml(it, '', idx)).join('');
+      const moreHtml = provWards.length > 20
+        ? `<div class="picker-dropdown-meta">Đang hiện 20 / ${provWards.length} Phường/Xã tại ${escapeHtml(provName)} — gõ tên để lọc hoặc tìm toàn quốc.</div>`
+        : '';
+      dd.innerHTML = `<div class="picker-dropdown-meta">Phường/Xã tại <strong>${escapeHtml(provName)}</strong> (gõ để tìm trên toàn quốc)</div>${itemsHtml}${moreHtml}`;
+    } else {
+      pickerDropdownResults = [];
+      pickerDropdownActiveIdx = -1;
+      dd.innerHTML = '<div class="picker-dropdown-empty">Gõ tên Phường/Xã trên toàn quốc (VD: <em>Sài Gòn</em>, <em>Tân An</em>, <em>Ba Đình</em>...) — hoặc chạm trực tiếp Tỉnh/TP trên bản đồ bên dưới.</div>';
+    }
+    dd.classList.remove('hidden');
+    inputEl.setAttribute('aria-expanded', 'true');
     return;
   }
-  const list = query ? provObj.wards.filter((w) => stripViTones(w.name).includes(query)) : provObj.wards;
-  list.forEach((w) => {
-    const opt = document.createElement('option');
-    opt.value = w.code;
-    opt.textContent = w.name;
-    wSel.appendChild(opt);
+
+  const { items, total } = searchPickerWards(trimmed, 20);
+  pickerDropdownResults = items;
+  pickerDropdownActiveIdx = items.length ? 0 : -1;
+
+  if (total === 0) {
+    dd.innerHTML = '<div class="picker-dropdown-empty">Không tìm thấy Phường/Xã phù hợp. Nếu bạn chưa nhớ tên Phường/Xã mới sau sáp nhập, hãy <strong>chạm trực tiếp vào Tỉnh/TP trên bản đồ bên dưới</strong>.</div>';
+  } else {
+    const rowsHtml = items.map((it, idx) => buildPickerWardOptionHtml(it, trimmed, idx)).join('');
+    const metaHtml = total > items.length
+      ? `<div class="picker-dropdown-meta">Đang hiện ${items.length} / ${total} kết quả phù hợp — gõ thêm tên Phường/Xã hoặc Tỉnh/TP để thu hẹp.</div>`
+      : '';
+    dd.innerHTML = rowsHtml + metaHtml;
+  }
+
+  dd.classList.remove('hidden');
+  inputEl.setAttribute('aria-expanded', 'true');
+}
+
+function buildWardOptionHtml(it, rawQuery, idx, isActive, onMouseDownExpr) {
+  const dupBadge = it.isDuplicate
+    ? `<span class="pwo-dup-badge">Trùng tên · ${it.dupCount} tỉnh/TP</span>`
+    : '';
+  const provHtml = highlightMatchHtml(it.provName, rawQuery, true);
+  const provLine = it.isDuplicate
+    ? `<span class="pwo-prov is-dup">📍 ${provHtml}</span>`
+    : `<span class="pwo-prov">${provHtml}</span>`;
+  return `
+    <button type="button" class="picker-ward-option${isActive ? ' active' : ''}" role="option"
+      aria-selected="${isActive}" data-idx="${idx}"
+      onmousedown="event.preventDefault(); ${onMouseDownExpr}">
+      <div class="pwo-top">
+        <span class="pwo-name">${highlightMatchHtml(it.wardName, rawQuery)}</span>
+        ${dupBadge}
+      </div>
+      ${provLine}
+    </button>`;
+}
+
+function buildPickerWardOptionHtml(it, rawQuery, idx) {
+  return buildWardOptionHtml(it, rawQuery, idx, idx === pickerDropdownActiveIdx, `selectPickerWardFromDropdown(${idx})`);
+}
+
+function updatePickerDropdownActiveOption() {
+  const dd = document.getElementById('picker-ward-dropdown');
+  if (!dd) return;
+  const opts = dd.querySelectorAll('.picker-ward-option');
+  opts.forEach((btn, i) => {
+    const active = i === pickerDropdownActiveIdx;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) btn.scrollIntoView({ block: 'nearest' });
   });
-  if (prevVal && list.some((w) => w.code === prevVal)) wSel.value = prevVal;
-  wSel.disabled = false;
+}
+
+function selectPickerWardFromDropdown(idx) {
+  const item = pickerDropdownResults[idx];
+  if (!item) return;
+  closePickerWardDropdown();
+  pickerSelectWard(item.provCode, item.wardCode, true);
+}
+
+function handlePickerWardSearchInput() {
+  pickerSelectedDisplayText = '';
+  renderPickerWardDropdown(false);
+}
+
+function handlePickerWardSearchFocus() {
+  const inputEl = document.getElementById('picker-ward-search');
+  if (!inputEl) return;
+  if (pickerSelectedDisplayText && inputEl.value === pickerSelectedDisplayText) {
+    inputEl.select();
+    renderPickerWardDropdown(true);
+    return;
+  }
+  renderPickerWardDropdown(false);
+}
+
+function clearPickerWardSearch() {
+  const inputEl = document.getElementById('picker-ward-search');
+  pickerSelectedDisplayText = '';
+  if (inputEl) {
+    inputEl.value = '';
+    inputEl.focus();
+  }
+  renderPickerWardDropdown(true);
+}
+
+function handlePickerWardSearchKeydown(ev) {
+  const dd = document.getElementById('picker-ward-dropdown');
+  const isOpen = dd && !dd.classList.contains('hidden');
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    if (!isOpen) { renderPickerWardDropdown(false); return; }
+    if (pickerDropdownResults.length) {
+      pickerDropdownActiveIdx = (pickerDropdownActiveIdx + 1) % pickerDropdownResults.length;
+      updatePickerDropdownActiveOption();
+    }
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    if (!isOpen) { renderPickerWardDropdown(false); return; }
+    if (pickerDropdownResults.length) {
+      pickerDropdownActiveIdx = pickerDropdownActiveIdx <= 0
+        ? pickerDropdownResults.length - 1
+        : pickerDropdownActiveIdx - 1;
+      updatePickerDropdownActiveOption();
+    }
+  } else if (ev.key === 'Enter') {
+    if (isOpen && pickerDropdownResults.length) {
+      ev.preventDefault();
+      const targetIdx = pickerDropdownActiveIdx >= 0 ? pickerDropdownActiveIdx : 0;
+      selectPickerWardFromDropdown(targetIdx);
+    }
+  } else if (ev.key === 'Escape') {
+    if (isOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closePickerWardDropdown();
+    }
+  }
 }
 
 // WU-M03: Manual 3-Step H3 Grid Picker Map Modal (ArcGIS/OSM + Viewport Culling H3 Res 9)
@@ -921,6 +1535,7 @@ function ensurePickerLeafletMap() {
   pickerSovereigntyLayer = createSovereigntyLayer(pickerLeafletMap);
   pickerBaseLayer = L.layerGroup().addTo(pickerLeafletMap);
   pickerHexLayer = L.layerGroup().addTo(pickerLeafletMap);
+  pickerPreviewHexLayer = L.layerGroup().addTo(pickerLeafletMap);
   pickerSelectedHexLayer = L.layerGroup().addTo(pickerLeafletMap);
 
   let pickerMoveTimer = null;
@@ -935,17 +1550,206 @@ function ensurePickerLeafletMap() {
     if (pickerStep !== 3 || !state.selectedWardInPicker || !pickerActiveWardFeature || typeof h3 === 'undefined') return;
     const h3Idx = h3.latLngToCell(e.latlng.lat, e.latlng.lng, 9);
     const [cLat, cLng] = h3.cellToLatLng(h3Idx);
-    const inside = isPointInGeoJsonFeature(e.latlng.lat, e.latlng.lng, pickerActiveWardFeature)
-      || isPointInGeoJsonFeature(cLat, cLng, pickerActiveWardFeature);
-    if (!inside) {
-      showToast('Vui lòng chạm vào một ô nằm bên trong ranh giới Phường/Xã đã chọn.');
+    const centerInside = isPointInGeoJsonFeature(cLat, cLng, pickerActiveWardFeature);
+    if (centerInside) {
+      clearPickerBoundaryPrompt();
+      drawPickerSelectedHex(h3Idx);
+      if (pickerLeafletMap.getZoom() < 12.5) {
+        pickerLeafletMap.setView([cLat, cLng], 13.5, { animate: false });
+      }
       return;
     }
-    drawPickerSelectedHex(h3Idx);
-    if (pickerLeafletMap.getZoom() < 12.5) {
-      pickerLeafletMap.setView([cLat, cLng], 13.5, { animate: false });
+
+    const clickedInsideCurrentWard = isPointInGeoJsonFeature(e.latlng.lat, e.latlng.lng, pickerActiveWardFeature);
+    const neighborUnit = findStrictAdminUnitAtPoint(cLat, cLng);
+
+    if (clickedInsideCurrentWard) {
+      const nearestInsideH3 = findNearestValidWardHex(h3Idx, e.latlng.lat, e.latlng.lng, pickerActiveWardFeature);
+      showPickerBoundaryPrompt({
+        mode: 'SLIVER',
+        tappedH3: h3Idx,
+        nearestInsideH3,
+        neighborUnit,
+      });
+    } else if (neighborUnit) {
+      showPickerBoundaryPrompt({
+        mode: 'OUTSIDE',
+        tappedH3: h3Idx,
+        nearestInsideH3: null,
+        neighborUnit,
+      });
+    } else {
+      clearPickerBoundaryPrompt();
+      showToast('Vị trí nằm ngoài ranh giới hành chính Việt Nam — vui lòng chạm vào ô lưới bên trong Phường/Xã.');
     }
   });
+}
+
+function findStrictAdminUnitAtPoint(lat, lng) {
+  const provFeats = (GEO_DATA.provincesGeoJson && GEO_DATA.provincesGeoJson.features) || [];
+  const matchedProv = provFeats.find((f) => isPointInGeoJsonFeature(lat, lng, f)) || null;
+  if (!matchedProv || !matchedProv.properties) return null;
+
+  const provCode = matchedProv.properties.code;
+  const provObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
+  const provName = provObj ? provObj.name : (matchedProv.properties.fullName || matchedProv.properties.name || provCode);
+
+  const wardsFc = GEO_DATA.wardsGeoJsonByProvince && GEO_DATA.wardsGeoJsonByProvince[provCode];
+  const matchedWard = wardsFc && Array.isArray(wardsFc.features)
+    ? (wardsFc.features.find((wf) => isPointInGeoJsonFeature(lat, lng, wf)) || null)
+    : null;
+  if (!matchedWard || !matchedWard.properties) return null;
+
+  const wardCode = matchedWard.properties.code;
+  const wardName = normalizePickerWardName(matchedWard.properties.fullName || matchedWard.properties.name || wardCode);
+  return { provinceCode: provCode, provinceName: provName, wardCode, wardName };
+}
+
+function findNearestValidWardHex(tappedH3, clickLat, clickLng, wardFeature) {
+  if (!wardFeature || typeof h3 === 'undefined') return null;
+  for (let k = 1; k <= 4; k++) {
+    let ring = [];
+    try {
+      ring = h3.gridDisk(tappedH3, k);
+    } catch (_) {
+      ring = [];
+    }
+    let bestId = null;
+    let bestDist = Infinity;
+    ring.forEach((cellId) => {
+      const [cLat, cLng] = h3.cellToLatLng(cellId);
+      if (!isPointInGeoJsonFeature(cLat, cLng, wardFeature)) return;
+      const d = Math.hypot(cLat - clickLat, cLng - clickLng);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = cellId;
+      }
+    });
+    if (bestId) return bestId;
+  }
+
+  const allCells = pickerCachedSmallCells || getWardH3Cells(wardFeature);
+  let fallbackId = null;
+  let fallbackDist = Infinity;
+  allCells.forEach((cellId) => {
+    const [cLat, cLng] = h3.cellToLatLng(cellId);
+    const d = Math.hypot(cLat - clickLat, cLng - clickLng);
+    if (d < fallbackDist) {
+      fallbackDist = d;
+      fallbackId = cellId;
+    }
+  });
+  return fallbackId;
+}
+
+function clearPickerBoundaryPrompt() {
+  pickerPendingBoundaryChoice = null;
+  if (pickerPreviewHexLayer) pickerPreviewHexLayer.clearLayers();
+  const el = document.getElementById('picker-boundary-prompt');
+  if (el) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+  }
+}
+
+function drawPickerPreviewHex(h3Idx) {
+  if (!pickerPreviewHexLayer || typeof h3 === 'undefined' || !h3Idx) return;
+  pickerPreviewHexLayer.clearLayers();
+  L.polygon(h3.cellToBoundary(h3Idx), {
+    interactive: false,
+    color: '#e99a28',
+    weight: 2.4,
+    dashArray: '5 4',
+    fillColor: '#e99a28',
+    fillOpacity: 0.16,
+  }).addTo(pickerPreviewHexLayer);
+}
+
+function showPickerBoundaryPrompt(choiceObj) {
+  const el = document.getElementById('picker-boundary-prompt');
+  if (!el || !choiceObj) return;
+  pickerPendingBoundaryChoice = choiceObj;
+  drawPickerPreviewHex(choiceObj.tappedH3);
+
+  const curWard = escapeHtml(state.selectedWardInPicker?.name || 'Phường/Xã đang chọn');
+  const nb = choiceObj.neighborUnit;
+  const nbWard = nb ? escapeHtml(nb.wardName) : '';
+  const nbProv = nb ? escapeHtml(nb.provinceName) : '';
+
+  let msgHtml = '';
+  let actionsHtml = '';
+
+  if (choiceObj.mode === 'SLIVER') {
+    if (nb) {
+      msgHtml = `⚠️ Vị trí bạn chạm nằm sát đường ranh giới giữa <strong>${curWard}</strong> và <strong>${nbWard}</strong>. Bạn muốn chọn theo cách nào?`;
+      const nearestBtn = choiceObj.nearestInsideH3
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="applyPickerBoundaryChooseNearest()">Chọn ô gần nhất trong ${curWard}</button>`
+        : '';
+      actionsHtml = `
+        ${nearestBtn}
+        <button type="button" class="btn btn-outline btn-sm" onclick="applyPickerBoundarySwitchWard()">Chuyển sang ô này (${nbWard})</button>
+      `;
+    } else {
+      msgHtml = `⚠️ Vị trí bạn chạm nằm sát mép ngoài ranh giới <strong>${curWard}</strong> (tâm ô rơi ra ngoài đất liền).`;
+      const nearestBtn = choiceObj.nearestInsideH3
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="applyPickerBoundaryChooseNearest()">Chọn ô gần nhất trong ${curWard}</button>`
+        : '';
+      actionsHtml = `
+        ${nearestBtn}
+        <button type="button" class="btn btn-ghost btn-sm" onclick="dismissPickerBoundaryPrompt()">Đóng</button>
+      `;
+    }
+  } else if (choiceObj.mode === 'OUTSIDE' && nb) {
+    msgHtml = `📍 Điểm bạn chạm thuộc <strong>${nbWard}, ${nbProv}</strong> (ngoài <strong>${curWard}</strong> đang chọn). Bạn có muốn chuyển sang khu vực này?`;
+    actionsHtml = `
+      <button type="button" class="btn btn-primary btn-sm" onclick="applyPickerBoundarySwitchWard()">Chuyển sang ${nbWard} &amp; chọn ô này</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="dismissPickerBoundaryPrompt()">Giữ nguyên ${curWard}</button>
+    `;
+  }
+
+  el.innerHTML = `<p class="picker-boundary-prompt-msg">${msgHtml}</p><div class="picker-boundary-prompt-actions">${actionsHtml}</div>`;
+  el.classList.remove('hidden');
+}
+
+function applyPickerBoundaryChooseNearest() {
+  const choice = pickerPendingBoundaryChoice;
+  if (!choice || !choice.nearestInsideH3) {
+    clearPickerBoundaryPrompt();
+    return;
+  }
+  const targetH3 = choice.nearestInsideH3;
+  const curWardName = state.selectedWardInPicker?.name || 'Phường/Xã đang chọn';
+  clearPickerBoundaryPrompt();
+  drawPickerSelectedHex(targetH3);
+  if (pickerLeafletMap && pickerLeafletMap.getZoom() < 12.5 && typeof h3 !== 'undefined') {
+    const [cLat, cLng] = h3.cellToLatLng(targetH3);
+    pickerLeafletMap.setView([cLat, cLng], 13.5, { animate: false });
+  }
+  showToast(`Đã chọn ô ~175 m gần nhất thuộc ${curWardName}.`);
+}
+
+async function applyPickerBoundarySwitchWard() {
+  const choice = pickerPendingBoundaryChoice;
+  if (!choice || !choice.neighborUnit) {
+    clearPickerBoundaryPrompt();
+    return;
+  }
+  const { tappedH3, neighborUnit } = choice;
+  clearPickerBoundaryPrompt();
+  await pickerSelectWard(neighborUnit.provinceCode, neighborUnit.wardCode, true);
+  if (pickerStep === 3 && state.selectedWardInPicker?.code === neighborUnit.wardCode) {
+    drawPickerSelectedHex(tappedH3);
+    if (pickerLeafletMap && pickerLeafletMap.getZoom() < 12.5 && typeof h3 !== 'undefined') {
+      const [cLat, cLng] = h3.cellToLatLng(tappedH3);
+      pickerLeafletMap.setView([cLat, cLng], 13.5, { animate: false });
+      renderPickerHexLayer();
+    }
+    showToast(`Đã chuyển sang ${neighborUnit.wardName} và chọn ô ~175 m.`);
+  }
+}
+
+function dismissPickerBoundaryPrompt() {
+  clearPickerBoundaryPrompt();
 }
 
 function drawPickerHexCellPolygon(cellId) {
@@ -1007,6 +1811,7 @@ function renderPickerHexLayer() {
 
 function drawPickerSelectedHex(h3Idx) {
   if (!pickerSelectedHexLayer || typeof h3 === 'undefined') return;
+  clearPickerBoundaryPrompt();
   pickerSelectedHexLayer.clearLayers();
   const boundary = h3.cellToBoundary(h3Idx);
   L.polygon(boundary, {
@@ -1021,36 +1826,27 @@ function drawPickerSelectedHex(h3Idx) {
   document.getElementById('btn-confirm-ward').disabled = false;
 }
 
-function initPickerDropdowns() {
-  const pSel = document.getElementById('picker-prov-select');
-  if (!pSel || pSel.options.length > 1) return;
-  PROVINCES_SAMPLE.forEach((p) => {
-    const opt = document.createElement('option');
-    opt.value = p.code;
-    opt.textContent = p.name;
-    pSel.appendChild(opt);
-  });
-}
-
 function renderPickerStep1Provinces() {
+  pickerRequestSeq++;
   pickerStep = 1;
+  pickerCurrentProvCode = '';
+  pickerSelectedDisplayText = '';
   pickerActiveWardFeature = null;
   pickerCachedSmallCells = null;
   state.selectedWardInPicker = null;
   state.selectedHexInPicker = null;
   setPickerMapHint(null);
+  clearPickerBoundaryPrompt();
+  closePickerWardDropdown();
   if (pickerSelectedHexLayer) pickerSelectedHexLayer.clearLayers();
   if (pickerHexLayer) pickerHexLayer.clearLayers();
   if (pickerBaseLayer) pickerBaseLayer.clearLayers();
-  document.getElementById('picker-step-badge').textContent = 'Bước 1/3: Chọn Tỉnh/TP';
+  document.getElementById('picker-step-badge').textContent = 'Bước 1/2: Chọn Phường/Xã';
   document.getElementById('picker-back-btn').classList.add('hidden');
-  document.getElementById('picker-prov-select').value = '';
   const searchEl = document.getElementById('picker-ward-search');
-  if (searchEl) { searchEl.value = ''; searchEl.disabled = true; }
-  const wSel = document.getElementById('picker-ward-select');
-  wSel.innerHTML = '<option value="">-- Chọn Phường / Xã --</option>';
-  wSel.disabled = true;
-  document.getElementById('ward-picker-label').textContent = 'Chưa chọn (chạm vào 1 Tỉnh/TP trên bản đồ hoặc chọn từ danh sách)';
+  if (searchEl) { searchEl.value = ''; searchEl.disabled = false; }
+  syncPickerSearchClearBtn();
+  document.getElementById('ward-picker-label').textContent = 'Chưa chọn (gõ tên Phường/Xã ở trên hoặc chạm chọn Tỉnh/TP trên bản đồ)';
   document.getElementById('btn-confirm-ward').disabled = true;
 
   if (!pickerLeafletMap) return;
@@ -1070,33 +1866,39 @@ function renderPickerStep1Provinces() {
 
 async function pickerSelectProvince(provCode) {
   if (!provCode) { renderPickerStep1Provinces(); return; }
+  const reqId = ++pickerRequestSeq;
   pickerStep = 2;
+  pickerCurrentProvCode = provCode;
+  pickerSelectedDisplayText = '';
   pickerActiveWardFeature = null;
   pickerCachedSmallCells = null;
   state.selectedWardInPicker = null;
   state.selectedHexInPicker = null;
   setPickerMapHint(null);
+  clearPickerBoundaryPrompt();
+  closePickerWardDropdown();
   if (pickerSelectedHexLayer) pickerSelectedHexLayer.clearLayers();
   if (pickerHexLayer) pickerHexLayer.clearLayers();
   if (pickerBaseLayer) pickerBaseLayer.clearLayers();
 
   const provObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
-  document.getElementById('picker-prov-select').value = provCode;
   const searchEl = document.getElementById('picker-ward-search');
   if (searchEl) { searchEl.value = ''; searchEl.disabled = false; }
-  filterPickerWardOptions();
+  syncPickerSearchClearBtn();
 
-  document.getElementById('picker-step-badge').textContent = 'Bước 2/3: Chọn Phường/Xã';
-  document.getElementById('picker-back-btn').classList.remove('hidden');
+  document.getElementById('picker-step-badge').textContent = 'Bước 1/2: Chọn Phường/Xã';
+  const backBtn = document.getElementById('picker-back-btn');
+  backBtn.textContent = '← Xem 34 Tỉnh/TP';
+  backBtn.classList.remove('hidden');
   document.getElementById('ward-picker-label').textContent = `${provObj ? provObj.name : provCode} — Đang tải ranh giới Phường/Xã...`;
   document.getElementById('btn-confirm-ward').disabled = true;
 
   if (!pickerLeafletMap) return;
   const wardsFc = await ensureProvinceWardsGeoJson(provCode);
   // Bảo vệ nếu người dùng đã chuyển sang bước/tỉnh khác trong lúc đang fetch
-  if (pickerStep !== 2 || document.getElementById('picker-prov-select').value !== provCode) return;
+  if (reqId !== pickerRequestSeq || pickerStep !== 2 || pickerCurrentProvCode !== provCode) return;
 
-  document.getElementById('ward-picker-label').textContent = `${provObj ? provObj.name : provCode} — Chạm chọn Phường/Xã trên bản đồ hoặc chọn từ danh sách`;
+  document.getElementById('ward-picker-label').textContent = `${provObj ? provObj.name : provCode} — Chạm chọn Phường/Xã trên bản đồ hoặc gõ tìm ở trên`;
   if (wardsFc && wardsFc.features && wardsFc.features.length) {
     const gjLayer = L.geoJSON(wardsFc, {
       style: { color: '#0c7eb4', weight: 1.1, fillColor: '#a3d4d1', fillOpacity: 0.18 },
@@ -1105,7 +1907,7 @@ async function pickerSelectProvince(provCode) {
         layer.bindTooltip(w.fullName || w.name, { sticky: true, className: 'ns-map-tooltip' });
         layer.on('mouseover', () => layer.setStyle({ fillColor: '#0c7eb4', fillOpacity: 0.35, weight: 2 }));
         layer.on('mouseout', () => layer.setStyle({ fillColor: '#a3d4d1', fillOpacity: 0.18, weight: 1.1 }));
-        layer.on('click', () => pickerSelectWard(w.code));
+        layer.on('click', () => pickerSelectWard(provCode, w.code, false));
       },
     }).addTo(pickerBaseLayer);
     if (provCode === '79') {
@@ -1128,34 +1930,48 @@ async function pickerSelectProvince(provCode) {
   }
 }
 
-async function pickerSelectWard(wardCode) {
-  const provCode = document.getElementById('picker-prov-select').value;
+async function pickerSelectWard(provCode, wardCode, _fromSearch = false) {
   if (!provCode || !wardCode) return;
+  const reqId = ++pickerRequestSeq;
   const provObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
   const wardObj = provObj && provObj.wards.find((w) => w.code === wardCode);
+  const provName = provObj ? provObj.name : provCode;
+  const wardName = normalizePickerWardName(wardObj ? wardObj.name : wardCode);
+
   pickerStep = 3;
+  pickerCurrentProvCode = provCode;
   pickerActiveWardFeature = null;
   pickerCachedSmallCells = null;
   state.selectedWardInPicker = {
     prov: provCode,
-    provName: provObj ? provObj.name : provCode,
+    provName,
     code: wardCode,
-    name: wardObj ? wardObj.name : wardCode,
+    name: wardName,
   };
   state.selectedHexInPicker = null;
+  closePickerWardDropdown();
+  clearPickerBoundaryPrompt();
+  setPickerMapHint(null);
+
+  pickerSelectedDisplayText = `${wardName} — ${provName}`;
   const searchEl = document.getElementById('picker-ward-search');
-  if (searchEl && searchEl.value) {
-    searchEl.value = '';
-    filterPickerWardOptions();
+  if (searchEl) {
+    searchEl.value = pickerSelectedDisplayText;
+    searchEl.disabled = false;
   }
-  document.getElementById('picker-ward-select').value = wardCode;
-  document.getElementById('picker-step-badge').textContent = 'Bước 3/3: Chạm chọn ô ~175 m';
-  document.getElementById('picker-back-btn').classList.remove('hidden');
-  document.getElementById('ward-picker-label').textContent = `${state.selectedWardInPicker.name}, ${state.selectedWardInPicker.provName} — Chạm vào 1 ô lục giác ~175 m bên trong ranh giới Phường/Xã`;
+  syncPickerSearchClearBtn();
+
+  document.getElementById('picker-step-badge').textContent = 'Bước 2/2: Chạm chọn ô ~175 m';
+  const backBtn = document.getElementById('picker-back-btn');
+  backBtn.textContent = '← Chọn Phường khác';
+  backBtn.classList.remove('hidden');
+  document.getElementById('ward-picker-label').textContent = `${wardName}, ${provName} — Đang tải ranh giới Phường/Xã...`;
   document.getElementById('btn-confirm-ward').disabled = true;
 
   if (!pickerLeafletMap) return;
   await ensureProvinceWardsGeoJson(provCode);
+  if (reqId !== pickerRequestSeq || pickerStep !== 3 || state.selectedWardInPicker?.code !== wardCode) return;
+
   pickerBaseLayer.clearLayers();
   pickerHexLayer.clearLayers();
   pickerSelectedHexLayer.clearLayers();
@@ -1163,6 +1979,7 @@ async function pickerSelectWard(wardCode) {
   const wFeat = getWardFeatureByCode(provCode, wardCode);
   if (wFeat) {
     pickerActiveWardFeature = wFeat;
+    document.getElementById('ward-picker-label').textContent = `${wardName}, ${provName} — Chạm vào 1 ô lục giác ~175 m bên trong ranh giới Phường/Xã`;
     const wLayer = L.geoJSON(wFeat, {
       interactive: false,
       style: { color: '#0c7eb4', weight: 2.5, fillColor: '#0c7eb4', fillOpacity: 0.06 },
@@ -1180,31 +1997,33 @@ async function pickerSelectWard(wardCode) {
     }
     renderPickerHexLayer();
   } else if (window.location.protocol === 'file:') {
+    document.getElementById('ward-picker-label').textContent = `${wardName}, ${provName}`;
     setPickerMapHint('⚠️ Đang mở bằng file:// nên không tải được ranh giới phường ngoài TP.HCM/HN/ĐN.');
   }
 }
 
 function pickerStepBack() {
-  if (pickerStep === 3) {
-    pickerSelectProvince(document.getElementById('picker-prov-select').value);
+  if (pickerStep === 3 && pickerCurrentProvCode) {
+    pickerSelectProvince(pickerCurrentProvCode);
   } else {
     renderPickerStep1Provinces();
   }
 }
 
 function openWardPickerModal() {
-  initPickerDropdowns();
+  clearPickerBoundaryPrompt();
   openModal('modal-ward-picker');
   setTimeout(async () => {
     ensurePickerLeafletMap();
     if (pickerLeafletMap) pickerLeafletMap.invalidateSize();
     const preProv = state.manualLocation?.provinceCode || '';
     const preWard = state.manualLocation?.wardCode || '';
+    const preH3 = state.manualH3Index || '';
     if (preProv && preWard) {
-      await pickerSelectProvince(preProv);
-      await pickerSelectWard(preWard);
-    } else if (preProv) {
-      await pickerSelectProvince(preProv);
+      await pickerSelectWard(preProv, preWard, true);
+      if (preH3 && pickerStep === 3 && state.selectedWardInPicker?.code === preWard) {
+        drawPickerSelectedHex(preH3);
+      }
     } else {
       renderPickerStep1Provinces();
     }
@@ -1271,7 +2090,7 @@ function validateSetupForm() {
   if (state.locationMode === 'MANUAL') {
     if (!state.manualLocation || !state.manualH3Index) {
       btn.disabled = true;
-      hint.textContent = 'Vui lòng hoàn tất đủ 3 bước: Tỉnh/Thành → Phường/Xã → Chạm chọn ô ~175 m trên bản đồ (hoặc chọn Không chia sẻ vị trí).';
+      hint.textContent = 'Vui lòng chọn Phường/Xã và chạm chọn 1 ô ~175 m trên bản đồ (hoặc chọn Không chia sẻ vị trí).';
       return false;
     }
   }
@@ -2051,6 +2870,7 @@ function setMapLayer(layer) {
     layer === 'H3'
       ? 'Hiển thị theo ô lục giác ~175 m và tự động gom cụm gọn khi bạn thu nhỏ bản đồ.'
       : 'Hiển thị tổng quan theo ranh giới Phường/Xã (tổng hợp 100% các ô trong phường).';
+  clearUserHighlightLayer();
   closeMapDetail();
   renderMap();
 }
@@ -2087,7 +2907,7 @@ function interpolateMetricColor(metric, val, minV, maxV) {
 function ensureUserLeafletMap() {
   if (userLeafletMap || typeof L === 'undefined') return;
   const host = document.getElementById('user-leaflet-map');
-  if (!host) return;
+  if (!host || host.offsetWidth === 0 || host.offsetHeight === 0) return;
   const natCfg = getNationalViewConfig();
   userLeafletMap = L.map(host, {
     preferCanvas: true,
@@ -2101,30 +2921,208 @@ function ensureUserLeafletMap() {
   }).setView(natCfg.center, natCfg.zoom);
 
   addBaseTileLayerWithFallback(userLeafletMap);
-  addVietnamHighlightMask(userLeafletMap);
+  addVietnamHighlightMask(userLeafletMap, { drawStroke: false });
+
+  if (GEO_DATA.provincesGeoJson && GEO_DATA.provincesGeoJson.features) {
+    const getProvOutlineStyle = () => {
+      const z = userLeafletMap.getZoom();
+      return z >= 11
+        ? { color: '#6da4aa', weight: 0.8, opacity: 0.28, fillOpacity: 0 }
+        : { color: '#6da4aa', weight: 1.0, opacity: 0.6, fillOpacity: 0 };
+    };
+    userProvinceOutlineLayer = L.geoJSON(GEO_DATA.provincesGeoJson, {
+      interactive: false,
+      style: getProvOutlineStyle,
+    }).addTo(userLeafletMap);
+    userLeafletMap.on('zoomend', () => {
+      if (userProvinceOutlineLayer) userProvinceOutlineLayer.setStyle(getProvOutlineStyle());
+    });
+  }
 
   userSovereigntyLayer = createSovereigntyLayer(userLeafletMap);
   userBoundaryLayer = L.layerGroup().addTo(userLeafletMap);
   userDataLayer = L.layerGroup().addTo(userLeafletMap);
+  userHighlightLayer = L.layerGroup().addTo(userLeafletMap);
 
-  // Tự động gom cụm ô lục giác Res 4 -> 9 theo mức zoom
+  // Tự động gom cụm ô lục giác Res 4 -> 9 & tự động hiện viền Phường/Xã theo mức zoom / khung nhìn
   lastRenderedUserH3Res = getUserTargetH3Res(userLeafletMap.getZoom());
   userLeafletMap.on('zoomend', () => {
     syncWardZoomHint();
-    if (state.mapLayer !== 'H3') return;
-    const nowRes = getUserTargetH3Res(userLeafletMap.getZoom());
-    if (nowRes !== lastRenderedUserH3Res) {
-      lastRenderedUserH3Res = nowRes;
-      renderMap(false);
+    const provFilter = document.getElementById('filter-province')?.value || 'ALL';
+    if (state.mapLayer === 'H3') {
+      const nowRes = getUserTargetH3Res(userLeafletMap.getZoom());
+      if (nowRes !== lastRenderedUserH3Res) {
+        lastRenderedUserH3Res = nowRes;
+        renderMap(false);
+        return;
+      }
+    }
+    if (provFilter === 'ALL') {
+      renderUserBoundaryLayers('ALL', 'ALL', 1, lastRenderedDataWardCodes, true);
     }
   });
+  userLeafletMap.on('moveend', () => {
+    const provFilter = document.getElementById('filter-province')?.value || 'ALL';
+    if (provFilter !== 'ALL' || userLeafletMap.getZoom() < AUTO_WARD_BOUNDARY_MIN_ZOOM) return;
+    clearTimeout(userViewportBoundaryTimer);
+    userViewportBoundaryTimer = setTimeout(() => {
+      const curProv = document.getElementById('filter-province')?.value || 'ALL';
+      if (curProv === 'ALL' && userLeafletMap && userLeafletMap.getZoom() >= AUTO_WARD_BOUNDARY_MIN_ZOOM) {
+        renderUserBoundaryLayers('ALL', 'ALL', 1, lastRenderedDataWardCodes, true);
+      }
+    }, 120);
+  });
+}
+
+function featureIntersectsLatLngBounds(feature, bounds) {
+  if (!feature || !bounds) return false;
+  const [minLng, minLat, maxLng, maxLat] = getFeatureBBox(feature);
+  return !(maxLng < bounds.getWest() || minLng > bounds.getEast() || maxLat < bounds.getSouth() || minLat > bounds.getNorth());
+}
+
+function addWardBoundaryFeaturesToLayer(features, dataWardCodes) {
+  if (!userBoundaryLayer || !features || !features.length) return;
+  if (state.mapLayer === 'H3') {
+    L.geoJSON(
+      { type: 'FeatureCollection', features },
+      {
+        interactive: false,
+        style: { color: '#6da4aa', weight: 0.75, opacity: 0.38, fillOpacity: 0 },
+      }
+    ).addTo(userBoundaryLayer);
+  } else if (state.mapLayer === 'WARD') {
+    const underThresholdFeatures = features.filter(
+      (f) => !dataWardCodes.has(f.properties && f.properties.code)
+    );
+    if (underThresholdFeatures.length > 0) {
+      const baseWardStyle = {
+        color: '#6da4aa',
+        weight: 0.9,
+        opacity: 0.55,
+        fillColor: '#F4F9F9',
+        fillOpacity: 0.08,
+      };
+      L.geoJSON(
+        { type: 'FeatureCollection', features: underThresholdFeatures },
+        {
+          interactive: true,
+          style: baseWardStyle,
+          onEachFeature: (feature, layer) => {
+            const props = feature.properties || {};
+            const wName = props.fullName || props.name || 'Phường/Xã';
+            const pObj = PROVINCES_SAMPLE.find((p) => p.code === props.parentCode);
+            const pName = pObj ? pObj.name : (props.parentCode || '');
+            layer.bindTooltip(
+              `<strong>${escapeHtml(wName)}</strong>${pName ? ` (${escapeHtml(pName)})` : ''}<br/><span style="color:#4A6572;">Chưa đủ dữ liệu hiển thị (cần ≥ 5 lượt hoàn tất)</span>`,
+              { sticky: true, className: 'ns-map-tooltip' }
+            );
+            layer.on('mouseover', () => {
+              layer.setStyle({ weight: 1.5, opacity: 0.85, fillColor: '#a3d4d1', fillOpacity: 0.2 });
+            });
+            layer.on('mouseout', () => {
+              layer.setStyle(baseWardStyle);
+            });
+          },
+        }
+      ).addTo(userBoundaryLayer);
+    }
+  }
+}
+
+function renderUserBoundaryLayers(provFilter, wardFilter, computedLen, dataWardCodes, bringDataToFront = false) {
+  if (!userBoundaryLayer) return;
+  userBoundaryLayer.clearLayers();
+
+  if (provFilter !== 'ALL') {
+    const provWardsFc = GEO_DATA.wardsGeoJsonByProvince && GEO_DATA.wardsGeoJsonByProvince[provFilter];
+    if (provWardsFc && Array.isArray(provWardsFc.features) && provWardsFc.features.length) {
+      addWardBoundaryFeaturesToLayer(provWardsFc.features, dataWardCodes);
+    }
+
+    const pFeat = getProvinceFeatureByCode(provFilter);
+    if (pFeat) {
+      L.geoJSON(pFeat, {
+        interactive: false,
+        style: { color: '#0c7eb4', weight: 1.6, opacity: 0.75, dashArray: '5 4', fillOpacity: 0 },
+      }).addTo(userBoundaryLayer);
+    }
+    if (wardFilter !== 'ALL') {
+      const wFeat = getWardFeatureByCode(provFilter, wardFilter);
+      if (wFeat) {
+        L.geoJSON(wFeat, {
+          interactive: false,
+          style: {
+            color: '#0c7eb4',
+            weight: 2.2,
+            dashArray: '6 4',
+            fillColor: '#a3d4d1',
+            fillOpacity: computedLen === 0 ? 0.16 : 0.04,
+          },
+        }).addTo(userBoundaryLayer);
+      }
+    }
+  } else if (userLeafletMap && userLeafletMap.getZoom() >= AUTO_WARD_BOUNDARY_MIN_ZOOM) {
+    const padBounds = userLeafletMap.getBounds().pad(0.08);
+    const provFeats = (GEO_DATA.provincesGeoJson && GEO_DATA.provincesGeoJson.features) || [];
+    const visibleWardFeatures = [];
+    provFeats.forEach((pf) => {
+      if (!featureIntersectsLatLngBounds(pf, padBounds)) return;
+      const pCode = pf.properties && pf.properties.code;
+      const wFc = pCode && GEO_DATA.wardsGeoJsonByProvince && GEO_DATA.wardsGeoJsonByProvince[pCode];
+      if (!wFc || !Array.isArray(wFc.features)) return;
+      wFc.features.forEach((wf) => {
+        if (featureIntersectsLatLngBounds(wf, padBounds)) {
+          visibleWardFeatures.push(wf);
+        }
+      });
+    });
+    if (visibleWardFeatures.length > 0) {
+      addWardBoundaryFeaturesToLayer(visibleWardFeatures, dataWardCodes);
+    }
+  }
+
+  if (bringDataToFront) {
+    if (userDataLayer) userDataLayer.eachLayer((l) => l.bringToFront && l.bringToFront());
+    if (userHighlightLayer) userHighlightLayer.eachLayer((l) => l.bringToFront && l.bringToFront());
+  }
+}
+
+function clearUserHighlightLayer() {
+  if (userHighlightLayer) userHighlightLayer.clearLayers();
+}
+
+function renderUserHighlightHex(h3Idx) {
+  if (!userHighlightLayer || !isValidH3Index(h3Idx)) return;
+  userHighlightLayer.clearLayers();
+  const hex = L.polygon(h3.cellToBoundary(h3Idx), {
+    color: '#e99a28',
+    weight: 2.8,
+    dashArray: '6 4',
+    fillColor: '#e99a28',
+    fillOpacity: 0.25,
+  }).addTo(userHighlightLayer);
+  hex.bindTooltip('Vị trí phiên đo của bạn (chưa đủ 5 lượt để hiện thống kê)', {
+    permanent: true,
+    direction: 'top',
+    className: 'ns-map-tooltip',
+  }).openTooltip();
+}
+
+function centerMapWithDrawerOffset(latlng, zoom, drawerOpen) {
+  if (!userLeafletMap || !latlng) return;
+  userLeafletMap.setView(latlng, zoom, { animate: false });
+  if (drawerOpen && window.innerWidth >= 1024) {
+    const pt = userLeafletMap.project(latlng, zoom);
+    const shifted = userLeafletMap.unproject(L.point(pt.x + 190, pt.y), zoom);
+    userLeafletMap.setView(shifted, zoom, { animate: false });
+  }
 }
 
 function syncWardZoomHint() {
   const hint = document.getElementById('map-ward-hint');
   if (!hint || !userLeafletMap) return;
   const provFilter = document.getElementById('filter-province')?.value || 'ALL';
-  const shouldShow = state.mapLayer === 'WARD' && provFilter === 'ALL' && userLeafletMap.getZoom() < 9;
+  const shouldShow = state.mapLayer === 'WARD' && provFilter === 'ALL' && userLeafletMap.getZoom() < AUTO_WARD_BOUNDARY_MIN_ZOOM;
   hint.classList.toggle('hidden', !shouldShow);
 }
 
@@ -2254,6 +3252,20 @@ function renderMap(shouldFitBounds = false) {
           maxZoom: state.mapLayer === 'H3' ? 14 : 13,
           animate: false,
         });
+      } else {
+        const fallbackFeat = wardFilter !== 'ALL'
+          ? (getWardFeatureByCode(provFilter, wardFilter) || getProvinceFeatureByCode(provFilter))
+          : getProvinceFeatureByCode(provFilter);
+        if (fallbackFeat) {
+          const fb = L.geoJSON(fallbackFeat).getBounds();
+          if (fb.isValid()) {
+            userLeafletMap.fitBounds(fb, {
+              padding: [36, 36],
+              maxZoom: wardFilter !== 'ALL' ? 14 : 11,
+              animate: false,
+            });
+          }
+        }
       }
     }
   }
@@ -2321,16 +3333,11 @@ function renderMap(shouldFitBounds = false) {
   if (userDataLayer) userDataLayer.clearLayers();
   if (userBoundaryLayer) userBoundaryLayer.clearLayers();
 
-  // Vẽ viền nhẹ ranh giới Tỉnh/TP đang lọc
-  if (userBoundaryLayer && provFilter !== 'ALL') {
-    const pFeat = getProvinceFeatureByCode(provFilter);
-    if (pFeat) {
-      L.geoJSON(pFeat, {
-        interactive: false,
-        style: { color: '#6da4aa', weight: 1.4, dashArray: '5 4', fillOpacity: 0 },
-      }).addTo(userBoundaryLayer);
-    }
-  }
+  const renderedDataWardCodes = new Set(state.mapLayer === 'WARD' ? computed.map((c) => c.item.wardCode) : []);
+  lastRenderedDataWardCodes = renderedDataWardCodes;
+
+  // Vẽ viền nền Phường/Xã (theo Tỉnh đang lọc hoặc tự động theo khung nhìn khi zoom >= 9.5) + viền Tỉnh/Phường đang chọn (DL-058)
+  renderUserBoundaryLayers(provFilter, wardFilter, computed.length, renderedDataWardCodes, false);
 
   if (computed.length === 0) {
     document.getElementById('legend-min').textContent = '--';
@@ -2364,7 +3371,9 @@ function renderMap(shouldFitBounds = false) {
           ? `<strong>${item.displayTitle}</strong> (${getClusterRadiusLabel(targetRes)})<br/>${val} ${metricNames.unit} · ${stats.totalComplete} lượt hoàn tất`
           : `<strong>${item.wardName}</strong><br/>${val} ${metricNames.unit} · ${stats.totalComplete} lượt hoàn tất`;
         poly.bindTooltip(tipLabel, { sticky: true, className: 'ns-map-tooltip' });
-        poly.on('click', () => {
+        poly.on('click', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          clearUserHighlightLayer();
           openMapDetail(item, stats);
           renderMap(false);
         });
@@ -2383,7 +3392,9 @@ function renderMap(shouldFitBounds = false) {
             `<strong>${item.shortWardName}</strong> (${item.provinceName})<br/>${val} ${metricNames.unit} · ${stats.totalComplete} lượt hoàn tất`,
             { sticky: true, className: 'ns-map-tooltip' }
           );
-          gj.on('click', () => {
+          gj.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            clearUserHighlightLayer();
             openMapDetail(item, stats);
             renderMap(false);
           });
@@ -2422,6 +3433,42 @@ function zoomIntoClusterCell(h3Idx) {
   }
   userLeafletMap.setView(h3.cellToLatLng(h3Idx), 13.5, { animate: false });
   renderMap(false);
+}
+
+async function drillDownWardToH3(provCode, wardCode) {
+  if (!provCode || !wardCode) return;
+  const reqId = ++mapRegionRequestSeq;
+  const provObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
+  const wardObj = provObj && provObj.wards.find((w) => w.code === wardCode);
+  const provName = provObj ? provObj.name : provCode;
+  const wardName = normalizePickerWardName(wardObj ? wardObj.name : wardCode);
+
+  const provEl = document.getElementById('filter-province');
+  const wardEl = document.getElementById('filter-ward');
+  const searchEl = document.getElementById('filter-ward-search');
+  if (provEl) provEl.value = provCode;
+  if (wardEl) wardEl.value = wardCode;
+  mapWardSelectedDisplayText = `${wardName} — ${provName}`;
+  if (searchEl) searchEl.value = mapWardSelectedDisplayText;
+  syncMapWardClearBtn();
+  closeMapWardDropdown();
+
+  state.mapLayer = 'H3';
+  document.getElementById('layer-btn-h3').classList.add('active');
+  document.getElementById('layer-btn-ward').classList.remove('active');
+  document.getElementById('layer-desc').textContent =
+    'Hiển thị theo ô lục giác ~175 m và tự động gom cụm gọn khi bạn thu nhỏ bản đồ.';
+
+  clearUserHighlightLayer();
+  closeMapDetail();
+
+  await ensureProvinceWardsGeoJson(provCode);
+  if (reqId !== mapRegionRequestSeq) return;
+  renderMap(true);
+  if (userLeafletMap && userLeafletMap.getZoom() < 12) {
+    userLeafletMap.setZoom(12.5, { animate: false });
+    renderMap(false);
+  }
 }
 
 function openMapDetail(item, stats) {
@@ -2465,7 +3512,9 @@ function openMapDetail(item, stats) {
 
   const zoomClusterBtn = isCluster && typeof h3 !== 'undefined'
     ? `<button class="btn btn-outline btn-sm" style="width:100%;" onclick="zoomIntoClusterCell('${item.id}')">${item.clusterRes <= 5 ? '🔍 Phóng to xem chi tiết hơn' : '🔍 Phóng to xem chi tiết ô ~175 m'}</button>`
-    : '';
+    : (state.mapLayer === 'WARD' && item.provinceCode && item.wardCode
+      ? `<button class="btn btn-outline btn-sm" style="width:100%;" onclick="drillDownWardToH3('${escapeHtml(item.provinceCode)}', '${escapeHtml(item.wardCode)}')">🔍 Xem các ô ~175 m trong Phường này</button>`
+      : '');
 
   const jitterNoteHtml = stats.nJitter < stats.nDownload
     ? `<p class="field-hint" style="margin:0; color:#4A6572;">ℹ️ Một số nguồn dữ liệu tốc độ công khai chỉ ghi nhận Tải xuống, Tải lên và Độ trễ (không có Độ ổn định).</p>`
@@ -2508,11 +3557,148 @@ function closeMapDetail() {
   document.getElementById('map-detail-drawer').classList.add('hidden');
 }
 
-async function openMapAtLocation(loc) {
+function isValidH3Index(val) {
+  if (typeof val !== 'string' || !val || typeof h3 === 'undefined') return false;
+  try {
+    return typeof h3.isValidCell === 'function' ? h3.isValidCell(val) : /^8[0-9a-f]{14}$/i.test(val);
+  } catch (_) {
+    return false;
+  }
+}
+
+function containsWholePhrase(haystackNorm, phraseNorm) {
+  if (!haystackNorm || !phraseNorm) return false;
+  const clean = haystackNorm.replace(/[-–—,/().]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return ` ${clean} `.includes(` ${phraseNorm} `);
+}
+
+function normalizeHistoryLocation(loc, sessionId = '') {
+  if (!loc || loc.type === 'NONE') return loc;
+
+  if (sessionId === 'SES-DEMO01' && (!isValidH3Index(loc.h3Index) || String(loc.label || '').includes('Bến Nghé'))) {
+    return {
+      type: 'GPS',
+      h3Index: '8965b5662bbffff',
+      provinceCode: '79',
+      provinceName: 'Thành phố Hồ Chí Minh',
+      wardCode: '26740',
+      wardName: 'Phường Sài Gòn',
+      label: 'Phường Sài Gòn, Thành phố Hồ Chí Minh (ước lượng ~175 m)',
+    };
+  }
+  if (sessionId === 'SES-DEMO02' && (!isValidH3Index(loc.h3Index) || loc.h3Index === '8965b566033ffff')) {
+    return {
+      type: 'MANUAL',
+      h3Index: '8941422b087ffff',
+      provinceCode: '31',
+      provinceName: 'Thành phố Hải Phòng',
+      wardCode: '11383',
+      wardName: 'Phường Lê Chân',
+      label: 'Phường Lê Chân, Thành phố Hải Phòng (ô ~175 m tự chọn)',
+    };
+  }
+
+  const out = { ...loc };
+  let provCode = String(out.provinceCode || out.prov || out.province || '').trim();
+  let wardCode = String(out.wardCode || out.ward || '').trim();
+  let h3Index = String(out.h3Index || '').trim();
+  if (!isValidH3Index(h3Index)) h3Index = '';
+
+  const labelNorm = stripViTones(out.label || '');
+
+  if (!provCode && labelNorm) {
+    const labelParts = String(out.label || '').split(',');
+    const provPartNorm = stripViTones(
+      (labelParts.length > 1 ? labelParts[labelParts.length - 1] : '').replace(/\([^)]*\)/g, '')
+    ).trim();
+    const provSearchScope = provPartNorm ? [provPartNorm, labelNorm] : [labelNorm];
+    const provAliasMap = [
+      ['79', ['tp hcm', 'tphcm', 'ho chi minh']],
+      ['01', ['ha noi']],
+      ['48', ['da nang']],
+      ['31', ['hai phong']],
+      ['92', ['can tho']],
+    ];
+    for (let s = 0; s < provSearchScope.length && !provCode; s++) {
+      const targetTxt = provSearchScope[s];
+      for (let i = 0; i < provAliasMap.length; i++) {
+        const [code, aliases] = provAliasMap[i];
+        if (aliases.some((a) => containsWholePhrase(targetTxt, a))) {
+          provCode = code;
+          break;
+        }
+      }
+      if (!provCode) {
+        const hitProv = PROVINCES_SAMPLE.find((p) => {
+          const full = stripViTones(p.name);
+          const shortN = stripViTones(p.name.replace(/^(Thành phố|Tỉnh)\s+/iu, ''));
+          return containsWholePhrase(targetTxt, full) || (shortN && containsWholePhrase(targetTxt, shortN));
+        });
+        if (hitProv) provCode = hitProv.code;
+      }
+    }
+  }
+
+  if (!wardCode && labelNorm) {
+    if (labelNorm.includes('ben nghe')) {
+      provCode = provCode || '79';
+      wardCode = '26740';
+    } else {
+      const allWards = getPickerAllWards();
+      const scopeWards = (provCode ? allWards.filter((w) => w.provCode === provCode) : allWards)
+        .slice()
+        .sort((a, b) => b.wardNorm.length - a.wardNorm.length);
+      const wardPartNorm = stripViTones(String(out.label || '').split(',')[0] || '').replace(/\([^)]*\)/g, '').trim();
+      let candidates = wardPartNorm
+        ? scopeWards.filter((w) => w.wardNorm === wardPartNorm || w.coreNorm === wardPartNorm)
+        : [];
+      if (candidates.length === 0) {
+        const phraseHits = scopeWards.filter((w) => containsWholePhrase(labelNorm, w.wardNorm));
+        if (phraseHits.length > 0) {
+          const maxLen = phraseHits[0].wardNorm.length;
+          candidates = phraseHits.filter((w) => w.wardNorm.length === maxLen);
+        }
+      }
+      let hitWard = null;
+      if (provCode) {
+        hitWard = candidates[0] || null;
+      } else if (candidates.length === 1 && !candidates[0].isDuplicate) {
+        hitWard = candidates[0];
+      }
+      if (hitWard) {
+        provCode = hitWard.provCode;
+        wardCode = hitWard.wardCode;
+      }
+    }
+  }
+
+  if (provCode) {
+    const pObj = PROVINCES_SAMPLE.find((p) => p.code === provCode);
+    if (pObj) {
+      out.provinceCode = pObj.code;
+      out.provinceName = out.provinceName || pObj.name;
+      if (wardCode) {
+        const wObj = pObj.wards.find((w) => w.code === wardCode);
+        if (wObj) {
+          out.wardCode = wObj.code;
+          out.wardName = out.wardName || normalizePickerWardName(wObj.name);
+        }
+      }
+    }
+  }
+  if (h3Index) out.h3Index = h3Index;
+  else delete out.h3Index;
+  return out;
+}
+
+async function openMapAtLocation(loc, sessionId = '') {
   if (!loc || loc.type === 'NONE') {
     navigateTo('map');
     return;
   }
+  const reqId = ++mapFocusRequestSeq;
+  const resolved = normalizeHistoryLocation(loc, sessionId);
+
   state.mapLayer = 'H3';
   document.getElementById('layer-btn-h3').classList.add('active');
   document.getElementById('layer-btn-ward').classList.remove('active');
@@ -2521,27 +3707,37 @@ async function openMapAtLocation(loc) {
   document.getElementById('filter-time').value = '90';
   document.getElementById('filter-conn').value = 'ALL';
   document.getElementById('filter-isp').value = 'ALL';
-  if (loc.provinceCode) {
-    document.getElementById('filter-province').value = loc.provinceCode;
-    populateMapWards();
-    await ensureProvinceWardsGeoJson(loc.provinceCode);
-  } else {
-    document.getElementById('filter-province').value = 'ALL';
-    populateMapWards();
-  }
-  document.getElementById('filter-ward').value = 'ALL';
+  document.getElementById('filter-province').value = resolved.provinceCode || 'ALL';
+  populateMapWards();
   state.selectedMapFeatureId = null;
 
   navigateTo('map', true);
-  setTimeout(() => {
-    ensureUserLeafletMap();
-    if (!userLeafletMap) return;
-    userLeafletMap.invalidateSize();
-    if (loc.h3Index && typeof h3 !== 'undefined') {
-      const center = h3.cellToLatLng(loc.h3Index);
+
+  if (resolved.provinceCode) {
+    await ensureProvinceWardsGeoJson(resolved.provinceCode);
+    if (reqId !== mapFocusRequestSeq) return;
+  }
+
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (reqId !== mapFocusRequestSeq || state.currentScreen !== 'map') return;
+
+  ensureUserLeafletMap();
+  if (!userLeafletMap) return;
+  userLeafletMap.stop();
+  userLeafletMap.invalidateSize({ animate: false, pan: false });
+  clearUserHighlightLayer();
+
+  if (isValidH3Index(resolved.h3Index)) {
+    let center = null;
+    try {
+      center = h3.cellToLatLng(resolved.h3Index);
+    } catch (_) {
+      center = null;
+    }
+    if (center) {
       userLeafletMap.setView(center, 14, { animate: false });
       renderMap(false);
-      const cellItem = MAP_H3_CELLS.find((c) => c.id === loc.h3Index);
+      const cellItem = MAP_H3_CELLS.find((c) => c.id === resolved.h3Index);
       const stats = cellItem ? aggregateCellBuckets([cellItem], 90, 'ALL', 'ALL') : null;
       if (cellItem && stats) {
         openMapDetail({
@@ -2551,22 +3747,48 @@ async function openMapAtLocation(loc) {
           displaySub: 'Ô khu vực lục giác ~175 m (ẩn vị trí nhà)',
         }, stats);
         renderMap(false);
-      } else if (userBoundaryLayer) {
+        centerMapWithDrawerOffset(center, 14, true);
+      } else {
         closeMapDetail();
-        const hex = L.polygon(h3.cellToBoundary(loc.h3Index), {
-          color: '#e99a28',
-          weight: 2.8,
-          dashArray: '6 4',
-          fillColor: '#e99a28',
-          fillOpacity: 0.25,
-        }).addTo(userBoundaryLayer);
-        hex.bindTooltip('Vị trí bạn vừa đo (chưa đủ 5 lượt để hiện thống kê)', { permanent: true, direction: 'top', className: 'ns-map-tooltip' }).openTooltip();
+        renderUserHighlightHex(resolved.h3Index);
+        centerMapWithDrawerOffset(center, 14, false);
         showToast('Đã chuyển tới vị trí bạn vừa đo — ô này chưa đủ 5 lượt để tô màu thống kê.');
       }
-    } else {
-      renderMap(true);
+      return;
     }
-  }, 80);
+  }
+
+  // Fallback đa tầng cho bản ghi cũ không có h3Index hợp lệ
+  const wFeat = resolved.provinceCode && resolved.wardCode
+    ? getWardFeatureByCode(resolved.provinceCode, resolved.wardCode)
+    : null;
+  const pFeat = resolved.provinceCode ? getProvinceFeatureByCode(resolved.provinceCode) : null;
+  const fallbackFeat = wFeat || pFeat;
+
+  if (fallbackFeat) {
+    const fb = L.geoJSON(fallbackFeat).getBounds();
+    if (fb.isValid()) {
+      userLeafletMap.fitBounds(fb, {
+        padding: [36, 36],
+        maxZoom: wFeat ? 14 : 11,
+        animate: false,
+      });
+      renderMap(false);
+      if (wFeat && (userHighlightLayer || userBoundaryLayer)) {
+        L.geoJSON(wFeat, {
+          interactive: false,
+          style: { color: '#e99a28', weight: 2.5, dashArray: '6 4', fillColor: '#e99a28', fillOpacity: 0.12 },
+        }).addTo(userHighlightLayer || userBoundaryLayer);
+      }
+      showToast(wFeat
+        ? 'Bản ghi cũ chỉ lưu cấp Phường/Xã — đã phóng tới ranh giới Phường/Xã tương ứng.'
+        : 'Bản ghi cũ chỉ lưu cấp Tỉnh/TP — đã phóng tới khu vực Tỉnh/Thành phố tương ứng.');
+      return;
+    }
+  }
+
+  renderMap(true);
+  showToast('Bản ghi cũ thiếu dữ liệu khu vực chi tiết — đang hiển thị bản đồ chung.');
 }
 
 function viewActiveResultOnMap() {
@@ -2576,7 +3798,7 @@ function viewActiveResultOnMap() {
 
 function openMapAtHistoryItem(id) {
   const item = state.history.find((h) => h.id === id);
-  openMapAtLocation(item ? item.location : null);
+  openMapAtLocation(item ? item.location : null, item ? item.id : '');
 }
 
 function expandMapTimeTo90() {
@@ -2585,23 +3807,19 @@ function expandMapTimeTo90() {
 }
 
 function resetMapFilters() {
+  mapRegionRequestSeq++;
   document.getElementById('filter-time').value = '30';
   document.getElementById('filter-province').value = 'ALL';
   populateMapWards();
   document.getElementById('filter-ward').value = 'ALL';
   document.getElementById('filter-conn').value = 'ALL';
   document.getElementById('filter-isp').value = 'ALL';
-  resetMapZoom();
+  clearUserHighlightLayer();
   renderMap(true);
 }
 
 function toggleMapFilterDrawer(open) {
   document.getElementById('map-sidebar').classList.toggle('open', open);
-}
-
-function initMapPanZoom() {
-  // Leaflet tự quản lý kéo thả / phóng to thu nhỏ mượt trên nền OpenStreetMap
-  ensureUserLeafletMap();
 }
 
 function zoomMap(delta) {
@@ -2614,6 +3832,7 @@ function zoomMap(delta) {
 function resetMapZoom() {
   ensureUserLeafletMap();
   if (!userLeafletMap) return;
+  clearUserHighlightLayer();
   renderMap(true);
 }
 
@@ -2625,12 +3844,11 @@ function loadHistory() {
       state.history = JSON.parse(raw);
       let migrated = false;
       state.history.forEach((h) => {
-        if (h.id === 'SES-DEMO01' && h.location && String(h.location.label).includes('Bến Nghé')) {
-          h.location = { type: 'GPS', h3Index: '8965b5662bbffff', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26740', wardName: 'Phường Sài Gòn', label: 'Phường Sài Gòn, Thành phố Hồ Chí Minh (ước lượng ~175 m)' };
-          migrated = true;
-        }
-        if (h.id === 'SES-DEMO02' && h.location && h.location.h3Index === '8965b566033ffff') {
-          h.location = { type: 'MANUAL', h3Index: '8941422b087ffff', provinceCode: '31', provinceName: 'Thành phố Hải Phòng', wardCode: '11383', wardName: 'Phường Lê Chân', label: 'Phường Lê Chân, Thành phố Hải Phòng (ô ~175 m tự chọn)' };
+        if (!h || !h.location) return;
+        const prevJson = JSON.stringify(h.location);
+        const nextLoc = normalizeHistoryLocation(h.location, h.id);
+        if (JSON.stringify(nextLoc) !== prevJson) {
+          h.location = nextLoc;
           migrated = true;
         }
       });
@@ -2892,6 +4110,16 @@ document.addEventListener('keydown', (ev) => {
     return;
   }
   if (ev.key === 'Escape') {
+    const pickerDd = document.getElementById('picker-ward-dropdown');
+    if (pickerDd && !pickerDd.classList.contains('hidden')) {
+      closePickerWardDropdown();
+      return;
+    }
+    const mapDd = document.getElementById('filter-ward-dropdown');
+    if (mapDd && !mapDd.classList.contains('hidden')) {
+      closeMapWardDropdown();
+      return;
+    }
     ['modal-confirm', 'modal-ward-picker', 'modal-glossary', 'modal-policy'].forEach((id) => {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden')) closeModal(id);
@@ -2915,6 +4143,16 @@ document.addEventListener('click', (ev) => {
   if (dock && !dock.classList.contains('hidden') && !wrap) {
     dock.classList.add('hidden');
   }
+  const pickerDd = document.getElementById('picker-ward-dropdown');
+  const pickerWrap = ev.target && ev.target.closest ? ev.target.closest('#picker-search-wrap') : null;
+  if (pickerDd && !pickerDd.classList.contains('hidden') && !pickerWrap) {
+    closePickerWardDropdown();
+  }
+  const mapDd = document.getElementById('filter-ward-dropdown');
+  const mapWrap = ev.target && ev.target.closest ? ev.target.closest('#map-ward-search-wrap') : null;
+  if (mapDd && !mapDd.classList.contains('hidden') && !mapWrap) {
+    closeMapWardDropdown();
+  }
 });
 
 // ========== MODAL & HELPERS ==========
@@ -2923,6 +4161,10 @@ function openModal(id) {
 }
 
 function closeModal(id) {
+  if (id === 'modal-ward-picker') {
+    closePickerWardDropdown();
+    clearPickerBoundaryPrompt();
+  }
   document.getElementById(id).classList.add('hidden');
 }
 

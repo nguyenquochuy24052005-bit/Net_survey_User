@@ -1,9 +1,9 @@
 # SƠ ĐỒ MÀN HÌNH VÀ ĐẶC TẢ FIGMA (HƯỚNG B) — WEB USER NET SURVEY
 
-**Phiên bản:** 1.2 (Cập nhật đồng bộ `DL-048`–`DL-055` — Uber H3 Res 9 & Chọn tay 3 bước ngày 11/12/2026)  
-**Ngày lập:** 28/11/2026 (Cập nhật: 11/12/2026)  
+**Phiên bản:** 1.5 (Đồng bộ `DL-048`–`DL-058` & prototype `geo-bundle.js` ngày 13/12/2026)  
+**Ngày lập:** 28/11/2026 (Cập nhật: 13/12/2026)  
 **Khung thiết kế chính (Primary Frame):** Desktop **`1440 × 900`** (Light Mode, Tiếng Việt). Mobile (`≤ 767px`) và Tablet (`768px – 1199px`) được đặc tả bằng quy tắc Responsive, không tạo Frame Figma tách riêng (`DL-008`).  
-**Tài liệu liên kết:** [WEB_USER_FEATURES.md](file:///c:/Project/docs/analysis-design/01-web-user/WEB_USER_FEATURES.md) · [NET_SURVEY_MASTER_CONTEXT.md](file:///c:/Project/docs/analysis-design/00-context/NET_SURVEY_MASTER_CONTEXT.md) · [Prototype tương tác](file:///c:/Project/docs/analysis-design/01-web-user/prototype/index.html)
+**Tài liệu liên kết:** [WEB_USER_FEATURES.md](./WEB_USER_FEATURES.md) · [NET_SURVEY_MASTER_CONTEXT.md](../00-context/NET_SURVEY_MASTER_CONTEXT.md) · [Prototype tương tác](./prototype/index.html)
 
 ---
 
@@ -51,7 +51,7 @@
 | Phân loại | Danh sách định danh | Nguyên tắc thiết kế |
 | :--- | :--- | :--- |
 | **Screen (3)** | `WU-S01` (Đo tốc độ & Khảo sát), `WU-S02` (Bản đồ chất lượng mạng), `WU-S03` (Lịch sử đo cục bộ) | Tương ứng 3 route/tab chính trên thanh điều hướng. |
-| **Modal (5)** | `WU-M01` (Consent lần đầu), `WU-M02` (Chính sách quyền riêng tư), `WU-M03` (Chọn khu vực 3 bước Tỉnh → Phường → Ô ~175 m trên bản đồ), `WU-M04` (Hộp thoại xác nhận), `WU-M05` (Giải thích thuật ngữ & thông số) | Xuất hiện đè lên màn hình hiện tại, không tạo route độc lập. |
+| **Modal (5)** | `WU-M01` (Consent lần đầu), `WU-M02` (Chính sách quyền riêng tư), `WU-M03` (Tìm Phường/Xã toàn quốc hoặc chạm Tỉnh → Phường → Ô ~175 m trên bản đồ), `WU-M04` (Hộp thoại xác nhận), `WU-M05` (Giải thích thuật ngữ & thông số) | Xuất hiện đè lên màn hình hiện tại, không tạo route độc lập. |
 | **Component (10)** | `WU-C01` (Top/Bottom Nav), `WU-C02` (Metric Card), `WU-C03` (Speed Gauge & 4-Phase Stepper), `WU-C04` (Connection Form), `WU-C05` (Location Selector), `WU-C06` (Survey Card), `WU-C07` (Status/Alert Banner), `WU-C08` (Continuous Color Legend), `WU-C09` (Map Area Detail Drawer), `WU-C10` (PWA Install & Offline Bar) | Dùng lại thống nhất về màu, font, kích thước trên mọi màn hình. |
 | **UI State** | `SETUP`, `QUEUED`, `RUNNING`, `INTERRUPTED/PARTIAL`, `RESULT`, `LOADING`, `EMPTY`, `ERROR`, `RATE_LIMITED`, `EXPIRED`, `CAPPED`, `READ_ONLY_NO_CONSENT`, `OFFLINE` | Biến đổi hiển thị ngay trong vùng nội dung của Screen thay vì tách thành màn hình rời rạc. |
 
@@ -78,7 +78,7 @@ flowchart TD
     S02ReadOnly -- "Bấm Đo mạng khi chưa Consent" --> M01
 
     %% Luồng bên trong WU-S01
-    S01 -- "Chọn vị trí thủ công 3 bước trên bản đồ" --> M03["WU-M03: Modal Chọn Tỉnh -> Phường -> Ô ~175m"]
+    S01 -- "Chọn vị trí thủ công trên bản đồ" --> M03["WU-M03: Modal Tìm Phường/Xã (hoặc chạm Tỉnh -> Phường) -> Ô ~175m"]
     M03 -- "Xác nhận vị trí (Phường + Ô ~175m)" --> S01
 
     S01 -- "Bấm Bắt đầu đo (Đủ điều kiện)" --> SessionCheck{"Kiểm tra Rate Limit\nvà Slot đồng thời"}
@@ -134,7 +134,7 @@ flowchart TD
   - *Mobile (`≤ 767px`):* Xếp dọc 1 cột full-width (`padding: 16px`, `padding-bottom: 80px` chừa chỗ cho Bottom Nav); Lưới 4 chỉ số giữ **2×2 gọn**; nút "Bắt đầu đo" full-width cao `52px`.
 - **Thành phần giao diện:** `WU-C01`, `WU-C02`, `WU-C03`, `WU-C04`, `WU-C05`, `WU-C06`, `WU-C07`, `WU-C10`.
 - **Dữ liệu cần hiển thị:**
-  - *Setup:* Danh sách Nhà mạng (6 mục), Phương thức kết nối (6 mục), Đường truyền cố định (4 mục), lựa chọn nhớ từ lần trước (`X5`), danh mục 34 Tỉnh/Thành & Phường/Xã, khu vực ẩn danh ~175 m (từ GPS hoặc chọn 3 bước trên bản đồ `WU-M03`, mã hóa nội bộ bằng Uber H3 Res 9).
+  - *Setup:* Danh sách Nhà mạng (6 mục), Phương thức kết nối (6 mục), Đường truyền cố định (4 mục), lựa chọn nhớ từ lần trước (`X5`), danh mục 34 Tỉnh/Thành & 3.321 Phường/Xã, khu vực ẩn danh ~175 m (từ GPS hoặc chọn trên `WU-M03` bằng tìm kiếm Phường/Xã toàn quốc / chạm bản đồ dự phòng, mã hóa nội bộ bằng Uber H3 Res 9).
   - *Running/Result:* Tên pha hiện tại, giá trị trực tiếp & kết quả cuối 4 chỉ số (`Mbps`, `ms`), trạng thái từng chỉ số (`OK`, `CAPPED`, `FAILED`, `NOT_RUN`), `session_id`, thời gian còn lại của phiên 10 phút, 7 hoạt động khảo sát (`DL-036`).
 - **Hành động:** Chọn kết nối; nhập nhà mạng `Khác`; xin GPS / chọn thủ công / mở `WU-M03` / từ chối vị trí; bấm "Bắt đầu đo"; bấm "Hủy chờ" (`QUEUED`); bấm "Dừng đo" (`RUNNING`); bấm "Tiếp tục đo" / "Gửi kết quả hiện có" / "Hủy phiên" (`INTERRUPTED`); chọn sao & hoạt động → bấm "Gửi khảo sát" hoặc "Bỏ qua"; bấm "Đo lại"; bấm "Xem bản đồ".
 - **Trạng thái giao diện:**
@@ -173,7 +173,7 @@ flowchart TD
       2. **Chuyển góc nhìn bản đồ (Segmented Control 2 nút trên cùng tập dữ liệu `GPS + MANUAL` — `DL-054`, `DL-055`):** `Theo ô ~175 m` *(lục giác H3 Res 9)* | `Theo Phường / Xã` *(tổng hợp 100% các ô trong phường)*.
       3. **Chỉ số tô màu (4 nút pill màu chuẩn):** `Download` (`#0c7eb4`), `Upload` (`#6da4aa`), `Ping` (`#a3d4d1`), `Jitter` (`#e1aa70`).
       4. **Bộ lọc Thời gian:** Preset `7 ngày`, `30 ngày` (mặc định), `90 ngày`, `Tùy chọn` (từ ngày – đến ngày).
-      5. **Bộ lọc Khu vực:** Dropdown Tỉnh/Thành phố (34 tỉnh mới) → Phường/Xã.
+      5. **Bộ lọc Khu vực (`DL-057`):** Bố cục gọn 2 ô gồm **Dropdown Tỉnh/Thành phố** (34 tỉnh mới) + **Combobox tìm kiếm Phường/Xã toàn quốc** (bật sẵn ngay từ đầu: gõ tên Phường/Xã để hiện tối đa 20 kết quả có dòng phụ Tỉnh/TP bên dưới và nhấn đậm/badge khi trùng; nếu đã chọn sẵn Tỉnh thì ưu tiên Phường/Xã của Tỉnh đó lên đầu nhưng vẫn cho chọn sang Tỉnh khác và tự động đồng bộ Dropdown Tỉnh/TP; bấm vào ô rỗng khi đang chọn Tỉnh sẽ xổ danh sách Phường/Xã của Tỉnh đó kèm nút `-- Tất cả Phường / Xã --`; kể cả khi Phường `< 5` phiên vẫn phóng tới ranh giới Phường kèm viền nét đứt + thông báo ngưỡng ≥ 5).
       6. **Bộ lọc Kết nối & Nhà mạng:** Dropdown Loại kết nối, Dropdown Nhà mạng (lọc `Khác` theo nhóm).
       7. Thanh hành động cuối Sidebar: Nút **"Áp dụng bộ lọc"** (`#0c7eb4`) + nút **"Đặt lại"**.
       *(Lưu ý `DL-048`: Không hiển thị Bộ lọc Nguồn dữ liệu trên Sidebar Web User — chỉ Web Admin có bộ lọc 3 nguồn `REAL`/`SIMULATED`/`PUBLIC`.)*
@@ -182,8 +182,9 @@ flowchart TD
       - Góc trên phải: Nút phóng to/thu nhỏ (`+`/`-`), nút về vị trí TP.HCM / Toàn quốc.
       - Góc dưới trái: Chú thích nguồn bản đồ `© OpenStreetMap contributors`.
       - Lớp nhãn chủ quyền cố định trên nền bản đồ: Gắn overlay nhãn Tiếng Việt rõ ràng cho **"Quần đảo Hoàng Sa (TP. Đà Nẵng — Việt Nam)"** và **"Quần đảo Trường Sa (Tỉnh Khánh Hòa — Việt Nam)"**; bật cấu hình `preferCanvas: true` trên Leaflet để tối ưu hiệu năng vẽ đa giác trên thiết bị di động (`DL-049`).
+      - Lớp viền ranh giới hành chính nền theo Zoom (`DL-058`): Toàn quốc luôn vẽ viền phân ranh **34 Tỉnh/TP** mảnh (`interactive: false`, giảm độ đậm khi `zoom ≥ 11`, không bấm chọn Tỉnh/Phường trực tiếp trên mặt bản đồ); khi **chưa lọc Tỉnh**, từ `zoom ≥ 9,5` tự động lọc & vẽ viền Phường/Xã của các Tỉnh nằm trong khung nhìn hiện tại (tự cập nhật khi kéo/phóng to); khi **đã lọc 1 Tỉnh/TP**, luôn vẽ viền mờ **100% Phường/Xã** của Tỉnh đó ở mọi mức zoom (`H3` vẽ mảnh, `interactive: false`; `Phường/Xã` vẽ rõ hơn, hover vào Phường `< 5` lượt hiện tooltip trung tính *"Tên Phường (Tên Tỉnh) — Chưa đủ dữ liệu hiển thị (cần ≥ 5 lượt hoàn tất)"* và không mở Drawer `WU-C09`). Chỉ tô màu thống kê cho vùng `≥ 5` lượt hoàn tất (`DL-026`).
       - Góc dưới phải: **Thang màu liên tục tương đối (`WU-C08`)** kèm dòng bắt buộc *"Tương đối, chưa phải ngưỡng KPI — Chỉ hiển thị khu vực ≥ 5 phiên hợp lệ"*.
-      - **Panel Chi tiết khu vực (`WU-C09`, `380px`, trượt chồng từ cạnh phải khi click 1 ô/Phường):** Hiển thị tổng số phiên hoàn chỉnh hợp lệ, chi tiết 4 chỉ số + *n*, điểm hài lòng sao (chỉ khi k ≥ 5), và nhãn gọn chế độ hệ thống (`CHẾ ĐỘ DEMO` hoặc `Chính thức`). **Ẩn hoàn toàn bảng phân rã Thành phần nguồn** (`DL-048`).
+      - **Panel Chi tiết khu vực (`WU-C09`, `380px`, trượt chồng từ cạnh phải khi click 1 ô/Phường):** Hiển thị tổng số phiên hoàn chỉnh hợp lệ, chi tiết 4 chỉ số + *n*, điểm hài lòng sao (chỉ khi k ≥ 5), và nhãn gọn chế độ hệ thống (`CHẾ ĐỘ DEMO` hoặc `Chính thức`). **Ẩn hoàn toàn bảng phân rã Thành phần nguồn** (`DL-048`). Khi xem cụm gom nhóm `H3` có nút *"🔍 Phóng to xem chi tiết ô ~175 m"*; khi xem ở lớp `Phường/Xã` có nút *"🔍 Xem các ô ~175 m trong Phường này"* (tự chuyển sang lớp `H3`, đồng bộ bộ lọc Tỉnh/Phường và phóng vào ranh giới Phường — giữ nguyên 33 API và quy tắc ẩn danh `≥ 5`).
 - **Quy tắc Responsive:**
   - *Tablet (`768–1199px`):* Bản đồ chiếm `100%` chiều rộng; nút nổi **"Bộ lọc (số lọc đang bật)"** ở góc trên trái mở Sidebar lọc dạng Drawer `320px`; Panel chi tiết `WU-C09` dạng Drawer `360px` bên phải.
   - *Mobile (`≤ 767px`):* Thanh chuyển góc nhìn (`Theo ô ~175 m` / `Theo Phường / Xã`) + nút **"Bộ lọc"** ghim gọn trên đầu bản đồ; bấm "Bộ lọc" mở Sheet toàn màn hình; bấm ô bản đồ mở **Bottom Sheet** (`WU-C09`) cao `55%–75%` màn hình; thang màu `WU-C08` rút gọn ngang phía trên Bottom Nav.
@@ -202,7 +203,7 @@ flowchart TD
     - `READ_ONLY_NO_CONSENT`: Nếu chưa đồng ý Consent, hiện thanh gợi ý nhỏ *"Bạn đang xem ở chế độ chỉ đọc — Đồng ý quyền riêng tư để tham gia đo mạng"*.
 - **Màn hình trước:** `WU-M01` (nếu chọn "Chỉ xem bản đồ"), `WU-S01`, `WU-S03`.
 - **Màn hình tiếp theo:** `WU-S01` (bấm tab Đo mạng hoặc nút "Đo ngay"), `WU-S03`, `WU-M01` (nếu chưa Consent mà bấm đo).
-- **Business Rules liên quan:** `BR-03`, `BR-06`, `X1`, `DL-021`, `DL-023`–`DL-026`, `DL-041`, `DL-042`, `DL-048`.
+- **Business Rules liên quan:** `BR-03`, `BR-06`, `X1`, `DL-021`, `DL-023`–`DL-026`, `DL-041`, `DL-042`, `DL-048`, `DL-058`.
 
 ---
 
@@ -262,16 +263,17 @@ flowchart TD
 - **Nội dung hiển thị:** (1) Chủ thể xử lý dữ liệu (nhóm nghiên cứu đề tài N2.3 — đánh dấu `PENDING` câu chữ pháp lý cuối cùng theo `DL-040`); (2) Dữ liệu thu thập (4 chỉ số, kết nối tự khai báo, mã ô khu vực ~175 m / Phường-Xã, `ip_hash`, metadata thiết bị); (3) Cam kết KHÔNG thu thập (không IP thô, không GPS `lat`/`lng`, không đăng nhập/PII, không free-text khảo sát); (4) Nguyên tắc ngưỡng ẩn danh ≥ 5 phiên; (5) Thời hạn lưu giữ (vô thời hạn trong giai đoạn PoC); (6) **Thông tin liên hệ & góp ý** (email nhóm phát triển, không lưu form góp ý vào DB để giữ sạch phạm vi & bảo vệ PII).
 - **Hành động:** Cuộn đọc, bấm "Đóng" quay lại màn hình/Modal trước đó.
 
-### 5.3. `WU-M03` — Modal Chọn khu vực 3 bước trên bản đồ (Manual H3 Grid Picker — `DL-055`)
-- **Mục đích:** Hỗ trợ người dùng không bật GPS chọn vị trí thủ công trực quan theo **3 bước bắt buộc** (`Tỉnh/Thành phố → Phường/Xã → Chạm chọn 1 ô lục giác ~175 m`) để thống nhất 100% chuẩn Uber H3 Res 9 mà vẫn bảo vệ tuyệt đối quyền riêng tư (`DL-020`, `DL-049`, `DL-055`).
+### 5.3. `WU-M03` — Modal Chọn khu vực trên bản đồ (Tìm Phường/Xã toàn quốc & H3 Grid Picker — `DL-055`, `DL-057`)
+- **Mục đích:** Hỗ trợ người dùng không bật GPS chọn vị trí thủ công nhanh qua **ô tìm kiếm Phường/Xã toàn quốc** (giữ lối chạm **Tỉnh/TP → Phường/Xã** trực tiếp trên bản đồ làm dự phòng), sau đó **chạm chọn 1 ô lục giác ~175 m** để thống nhất 100% chuẩn Uber H3 Res 9 mà vẫn bảo vệ tuyệt đối quyền riêng tư (`DL-020`, `DL-049`, `DL-055`, `DL-057`). *(Bộ lọc Khu vực của màn hình Bản đồ `WU-S02` cũng áp dụng cùng combobox tìm Phường/Xã toàn quốc nhưng giữ Dropdown Tỉnh/TP).*
 - **Actor & Feature ID:** Web User · `WU-F08`.
-- **Kích thước & Bố cục:** Desktop `860 × 640px` (trên: thanh bước 1–2–3 + Dropdown Tỉnh/Thành phố + Dropdown Phường/Xã; giữa: khung bản đồ Leaflet `preferCanvas: true` cao `420px`; dưới: tóm tắt Phường/Xã & trạng thái ô ~175 m đã chọn + nút Hủy / Xác nhận). Mobile: Full-screen modal.
-- **Cơ chế tương tác Phóng to 3 bước (3-step Map Drill-down — siêu nhẹ, không vẽ sẵn hàng nghìn ô gây lag):**
-  1. **Bước 1 — Chọn Tỉnh/Thành phố:** Chọn từ Dropdown 34 Tỉnh/Thành mới hoặc chạm trực tiếp trên bản đồ lớp `vn_34_provinces.geojson` (~150 KB) → bản đồ zoom vào Tỉnh đó và gọi `API-PUB-04` tải ranh giới Phường/Xã của riêng Tỉnh đó.
-  2. **Bước 2 — Chọn Phường/Xã:** Chọn từ Dropdown hoặc chạm vào đa giác Phường/Xã trên bản đồ → bản đồ tự động `fitBounds()` phóng khít vào ranh giới Phường/Xã đó (hiện rõ tên đường, ngã tư OSM).
-  3. **Bước 3 — Chạm chọn ô khu vực ~175 m (Bắt buộc để bấm Xác nhận):** Người dùng chạm vào gần khu vực mình đang ngồi bên trong ranh giới Phường/Xã → Client dùng `h3-js` (`latLngToCell(lat, lng, 9)`) mã hóa điểm chạm thành `h3_index` Res 9, **vẽ highlight duy nhất 1 ô lục giác ~175 m** bao quanh vị trí chạm (kèm chú thích *"Khu vực bạn chọn (~175 m) — không lưu tọa độ nhà"*) và hủy ngay tọa độ điểm chạm.
-- **Trạng thái:** Loading ranh giới; Cảnh báo nhẹ nếu chạm ra ngoài ranh giới Phường/Xã đang chọn; Nút **"Xác nhận vị trí"** chỉ mở khóa khi đã đủ 3 bước (Tỉnh + Phường + Ô lục giác ~175 m).
-- **Hành động:** Chọn Tỉnh → chọn Phường/Xã → chạm chọn 1 ô lục giác ~175 m trên bản đồ (chạm lại để đổi ô), bấm "Xác nhận vị trí" để điền đủ `province_code`, `ward_code`, `h3_index` về `WU-S01`.
+- **Kích thước & Bố cục:** Desktop `860 × 640px` (trên: badge bước 1/2 → 2/2 + **Combobox tìm kiếm Phường/Xã toàn quốc** kèm dropdown nổi lên trên bản đồ + nút Quay lại ngữ cảnh; giữa: khung bản đồ Leaflet `preferCanvas: true` cao `420px`; dưới: tóm tắt Phường/Xã & trạng thái ô ~175 m đã chọn + nút Hủy / Xác nhận). Mobile: Full-screen modal, thanh tìm kiếm tràn ngang cùng nút Quay lại.
+- **Cơ chế tương tác 2 lối song song (Tìm nhanh toàn quốc làm chính + Chạm bản đồ 34 Tỉnh → Phường dự phòng):**
+  1. **Bước 1 — Chọn Phường/Xã (qua Tìm kiếm hoặc Chạm bản đồ):**
+     - *Lối chính (Tìm kiếm toàn quốc):* Người dùng gõ tên Phường/Xã (hỗ trợ có dấu/không dấu hoặc gộp `Phường + Tỉnh`, vd: `"tan an can tho"`) → hiển thị dropdown tối đa **20 kết quả** phù hợp (ưu tiên khớp chính xác/tiền tố có dấu lên đầu). **Mọi dòng đều hiển thị tên Tỉnh/TP ở dòng phụ bên dưới** để dễ đối chiếu; riêng các Phường/Xã **trùng tên toàn quốc được tô đậm dòng Tỉnh/TP kèm badge `Trùng tên · N tỉnh/TP`**. Chọn 1 dòng sẽ gọi `API-PUB-04` (nếu chưa cache Tỉnh đó) và phóng khít (`fitBounds`) vào đa giác Phường/Xã đó.
+     - *Lối dự phòng (Chạm bản đồ cho người quên tên mới sau sáp nhập):* Khi mới mở Modal, bản đồ hiển thị lớp `vn_34_provinces.geojson` (~150 KB); người dùng chạm 1 Tỉnh/TP → gọi `API-PUB-04` tải ranh giới các Phường/Xã của Tỉnh đó → chạm chọn 1 Phường/Xã trên bản đồ (ô tìm kiếm tự động gợi ý các phường trong Tỉnh đang xem).
+  2. **Bước 2 — Chạm chọn ô khu vực ~175 m (Bắt buộc để bấm Xác nhận):** Khi bản đồ đã phóng khít vào ranh giới Phường/Xã (hiện rõ tên đường, ngã tư OSM), người dùng chạm vào một ô lưới có **tâm ô nằm trong ranh giới Phường/Xã** đã chọn → Client dùng `h3-js` (`latLngToCell(lat, lng, 9)`) mã hóa điểm chạm thành `h3_index` Res 9, **vẽ highlight duy nhất 1 ô lục giác ~175 m** bao quanh vị trí chạm (kèm chú thích *"Khu vực bạn chọn (~175 m) — không lưu tọa độ nhà"*) và hủy ngay tọa độ điểm chạm. Nếu người dùng chạm vào **khe rìa sát biên** (điểm chạm nằm trong Phường đang chọn nhưng tâm ô rơi sang Phường hàng xóm) hoặc chạm **ra ngoài sang Phường lân cận**, hệ thống **không tự ý đổi ngầm** mà vẽ viền xem trước nét đứt và hiện **thanh thông báo inline ngay trong Modal** hỏi lựa chọn: *chọn ô ~175 m hợp lệ gần nhất trong Phường hiện tại* hoặc *chuyển sang Phường chứa tâm ô* (hoặc *giữ nguyên Phường hiện tại*).
+- **Trạng thái:** Dropdown gợi ý rỗng/không tìm thấy (nhắc chạm trực tiếp Tỉnh/TP trên bản đồ); Loading ranh giới; Thanh thông báo inline 2 lựa chọn khi chạm khe rìa sát biên hoặc sang phường lân cận (`DL-058`); Cảnh báo nhẹ nếu chạm hẳn ra ngoài lãnh thổ Việt Nam; Nút **"Xác nhận vị trí"** chỉ mở khóa khi đã có cả Phường/Xã và Ô lục giác ~175 m hợp lệ.
+- **Hành động:** Gõ tìm & chọn Phường/Xã (hoặc chạm Tỉnh → Phường trên bản đồ), điều hướng bàn phím (`↑`/`↓`/`Enter`/`Esc`), chạm chọn 1 ô lục giác ~175 m trên bản đồ (chạm lại để đổi ô), bấm "Xác nhận vị trí" để điền đủ `province_code`, `ward_code`, `h3_index` về `WU-S01`.
 
 ### 5.4. `WU-M04` — Modal Xác nhận thao tác (Confirmation Dialog)
 - **Mục đích:** Ngăn thao tác nhầm khi xóa lịch sử cục bộ hoặc hủy phiên đang đo/chờ.
@@ -295,7 +297,7 @@ flowchart TD
 | **WU-C02** | Metric Card (Thẻ chỉ số mạng) | `min-width: 140px`, padding `16px`, bo góc `12px` | Thanh màu đỉnh `4px` theo chỉ số (`#0c7eb4` Down, `#6da4aa` Up, `#a3d4d1` Ping, `#e1aa70` Jitter). Giá trị số `JetBrains Mono Bold 24–28px tabular-nums`, đơn vị `Mbps`/`ms`, badge trạng thái (`OK`, `CAPPED` tím, `FAILED` đỏ, `NOT_RUN` xám). | `WU-S01`, `WU-S03` (dòng mở rộng), `WU-C09` |
 | **WU-C03** | Speed Gauge & 4-Phase Stepper | Vòng cung SVG `260 × 170px` + thanh 4 bước ngang | Hiển thị tốc độ/độ trễ thời gian thực ở tâm bằng `JetBrains Mono Bold 40px`. Dưới vòng cung là 4 bước tuần tự `1. Ping → 2. Jitter → 3. Download → 4. Upload` với trạng thái Chờ / Đang đo (pulse) / Xong / Lỗi. | `WU-S01` |
 | **WU-C04** | Connection Form | Full width cột trái (`~550px`), bo góc `16px` | 3 trường bắt buộc (`isp`, `connection_type`, `fixed_line_type`). Tự động mở ô `isp_other_name` (`2–50` ký tự + bộ đếm) khi chọn `Khác`. Tự động khóa `fixed_line_type = Không áp dụng` khi chọn `4G`/`5G` (`DL-043`). Nhãn nhẹ *"Đã nhớ từ lần đo trước"* (`X5`). | `WU-S01` |
-| **WU-C05** | Location Selector | Full width cột trái (`~550px`), bo góc `16px` | 3 thẻ lựa chọn Radio rõ ràng: (1) Dùng vị trí hiện tại (~175 m) → mã hóa nội bộ H3 Res 9 + cam kết không gửi tọa độ nhà; (2) Chọn vị trí thủ công 3 bước (Tỉnh → Phường → mở `WU-M03` chạm ô lục giác ~175 m); (3) Không chia sẻ vị trí. | `WU-S01` |
+| **WU-C05** | Location Selector | Full width cột trái (`~550px`), bo góc `16px` | 3 thẻ lựa chọn Radio rõ ràng: (1) Dùng vị trí hiện tại (~175 m) → mã hóa nội bộ H3 Res 9 + cam kết không gửi tọa độ nhà; (2) Tự chọn vị trí (Tìm Phường/Xã toàn quốc hoặc chạm bản đồ trên `WU-M03` → chọn ô lục giác ~175 m); (3) Không chia sẻ vị trí. | `WU-S01` |
 | **WU-C06** | Survey Card | Rộng `~520px`, nền `#FFFFFF`, viền `#a3d4d1`, bo góc `16px` | Header kèm đồng hồ đếm ngược hạn 10 phút (`JetBrains Mono`, `X4`); dải liên kết mở nhanh `WU-M05` giải thích thuật ngữ; hàng 5 ngôi sao lớn (`40 × 40px`, bắt buộc, kèm chú thích `1★ Rất kém → 5★ Rất hài lòng`); lưới 7 nút chọn nhiều (`DL-036`) kèm dòng ví dụ ngắn dưới mỗi hoạt động và logic loại trừ 2 chiều cho `Không gặp vấn đề` (`X3`); nút "Gửi khảo sát" (`#0c7eb4`) & "Bỏ qua". | `WU-S01` |
 | **WU-C07** | Status / Alert Banner | Chiều rộng `100%`, padding `12px 16px`, bo góc `10px` | 4 biến thể màu tách biệt: `CAPPED` (tím `#F5F3FF`), `QUEUED`/`DEMO`/`PARTIAL` (vàng `#FFFBEB`), `ERROR`/`RATE_LIMIT`/`OFFLINE` (đỏ `#FEF2F2`), `SUCCESS` (xanh `#ECFDF5`). Hỗ trợ đồng hồ đếm ngược `Retry-After` hoặc nút hành động phụ. | `WU-S01`, `WU-S02`, `WU-S03` |
 | **WU-C08** | Map Continuous Color Legend | Rộng `260px`, nền `#FFFFFF/95`, bo góc `12px` | Thanh gradient liên tục từ thấp đến cao cho chỉ số đang chọn, nhãn giá trị min–max (`JetBrains Mono`) và dòng chú giải cố định: *"Tương đối, chưa phải ngưỡng KPI"*. | `WU-S02` |
@@ -315,7 +317,7 @@ flowchart TD
 | `WU-F05` | Nhập & kiểm tra tên nhà mạng `Khác` | `WU-S01`, `WU-C04` | 2–50 ký tự, whitelist chống XSS/PII |
 | `WU-F06` | Ghi nhớ thông tin kết nối gần nhất (X5) | `WU-S01`, `WU-C04` | Lưu cục bộ trình duyệt |
 | `WU-F07` | Lấy GPS & mã hóa H3 Res 9 tại Client | `WU-S01`, `WU-C05` | Chỉ gửi `h3_index` Res 9 (~175 m) |
-| `WU-F08` | Chọn vị trí thủ công 3 bước | `WU-S01`, `WU-C05`, `WU-M03` | Tỉnh → Phường → Chạm ô lục giác ~175 m trên bản đồ |
+| `WU-F08` | Chọn vị trí thủ công (Tìm Phường/Xã hoặc chạm bản đồ) | `WU-S01`, `WU-C05`, `WU-M03` | Tìm Phường/Xã toàn quốc (kèm Tỉnh/TP, nhấn đậm khi trùng) hoặc chạm Tỉnh → Phường → Chạm ô lục giác ~175 m (`DL-057`) |
 | `WU-F09` | Đo không chia sẻ vị trí (`NONE`) | `WU-S01`, `WU-C05` | Vẫn đo & lưu, không lên bản đồ |
 | `WU-F10` | Khởi tạo & kích hoạt phiên 10 phút | `WU-S01`, `WU-C03` | Kiểm tra Rate Limit & Slot đồng thời |
 | `WU-F11` | Hàng chờ quá tải (`QUEUED` — X7) | `WU-S01` (State `QUEUED`), `WU-C07`, `WU-M04` | Poll 3s, tối đa 60s |
@@ -329,7 +331,7 @@ flowchart TD
 | `WU-F19` | Bản đồ 2 góc nhìn thống nhất & thang màu | `WU-S02`, `WU-C08` | Ô lục giác ~175 m (H3 Res 9) & Phường/Xã (cùng gộp `GPS + MANUAL`, `DL-055`) |
 | `WU-F20` | Panel chi tiết ô / Phường-Xã | `WU-S02`, `WU-C09`, `WU-C02` | Tổng phiên + 4 chỉ số + sao khi k≥5; ẩn nguồn ở Client (`DL-048`) |
 | `WU-F21` | Hiển thị trạng thái `DEMO`/`PRODUCTION` | `WU-C01`, `WU-C07`, `WU-S02` | Huy hiệu nhận diện rõ khi ở `DEMO` |
-| `WU-F22` | Bộ lọc bản đồ đa tiêu chí | `WU-S02` (Sidebar lọc) | Tính lại ngưỡng ≥ 5 sau lọc |
+| `WU-F22` | Bộ lọc bản đồ đa tiêu chí | `WU-S02` (Sidebar lọc: Dropdown Tỉnh/TP + Combobox Phường/Xã toàn quốc) | Tính lại ngưỡng ≥ 5 sau lọc; vẫn phóng tới ranh giới Phường nếu `< 5` (`DL-057`) |
 | `WU-F23` | Tổng hợp mặc định theo `DEMO`/`PRODUCTION` (ẩn nguồn) | Xử lý nền + `WU-S02` (Banner chế độ) | Ẩn bộ lọc & phân rã nguồn trên Web User (`DL-048`); lọc 3 nguồn chỉ ở Web Admin |
 | `WU-F24` | Lưu & xem lịch sử đo cục bộ (X6) | `WU-S03` (Accordion mở rộng dòng), `WU-C02` | Tối đa 200 mục quay vòng |
 | `WU-F25` | Xóa lịch sử đo cục bộ | `WU-S03`, `WU-M04` | Xóa từng mục hoặc xóa tất cả |

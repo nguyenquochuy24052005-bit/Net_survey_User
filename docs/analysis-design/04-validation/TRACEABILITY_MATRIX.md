@@ -1,7 +1,7 @@
 # MA TRẬN TRUY VẾT XUYÊN SUỐT — NET SURVEY (ĐỀ TÀI N2.3)
 
-**Phiên bản:** 1.2 (Giai đoạn 3 — Kiểm tra tính nhất quán cuối cùng, cập nhật `DL-048`–`DL-055` Uber H3 Res 9: 11/12/2026)  
-**Ngày lập:** 28/11/2026 (Cập nhật: 11/12/2026)  
+**Phiên bản:** 1.5 (Đồng bộ `DL-048`–`DL-058` & ranh giới bản đồ + quy tắc 1–1 tâm ô H3: 13/12/2026)  
+**Ngày lập:** 28/11/2026 (Cập nhật: 13/12/2026)  
 **Mục tiêu:** Chứng minh tính liên kết 100% giữa 4 tầng tài liệu:  
 **Yêu cầu / Feature (`WEB_USER_FEATURES.md` & Master Context) → Màn hình (`SCREEN_MAP.md`) → Cơ sở dữ liệu (`DATABASE_ERD.dbml` / `DATA_DICTIONARY.md`) → API (`API_ENDPOINTS.md`).**
 
@@ -18,7 +18,7 @@
 | `WU-F05` | `WU-S01`, `WU-C04` | `measurements` (`isp`, `isp_other_name`) | `API-SES-05` | `CONFIRMED` |
 | `WU-F06` | `WU-S01`, `WU-C04` | *(Lưu cục bộ trên trình duyệt — X5)* | *(Không cần API)* | `CONFIRMED` |
 | `WU-F07` | `WU-S01`, `WU-C05` | `measurements` (`location_type`, `h3_index`, `province_code`, `ward_code`), `administrative_units` | `API-SES-05` | `CONFIRMED` |
-| `WU-F08` | `WU-S01`, `WU-C05`, `WU-M03` | `administrative_units`, `measurements` (`location_type`, `h3_index`, `province_code`, `ward_code`) | `API-PUB-02`, `API-PUB-03`, `API-PUB-04`, `API-SES-05` | `CONFIRMED` |
+| `WU-F08` | `WU-S01`, `WU-C05`, `WU-M03` | `administrative_units`, `measurements` (`location_type`, `h3_index`, `province_code`, `ward_code`) | `API-PUB-02`, `API-PUB-03`, `API-PUB-04`, `API-SES-05` *(kèm `wards-index.json` tĩnh theo `DL-057`)* | `CONFIRMED` |
 | `WU-F09` | `WU-S01`, `WU-C05` | `measurements` (`location_type = NONE`) | `API-SES-05` | `CONFIRMED` |
 | `WU-F10` | `WU-S01`, `WU-C03` | `measurement_sessions`, `speedtest_servers`, `system_configs` | `API-SES-01`, `API-SES-02` | `CONFIRMED` |
 | `WU-F11` | `WU-S01` (State `QUEUED`), `WU-C07`, `WU-M04` | `measurement_sessions` (`status`, `queued_at`), `system_configs` | `API-SES-02`, `API-SES-03`, `API-SES-04` | `CONFIRMED` |
@@ -29,10 +29,10 @@
 | `WU-F16` | `WU-S01` (State `RESULT`), `WU-C02`, `WU-M05` | `measurements` (4 chỉ số + 4 trạng thái) | `API-SES-05` | `CONFIRMED` |
 | `WU-F17` | `WU-S01` (State `RESULT`), `WU-C02`, `WU-C07` | `measurements` (`download_status`, `upload_status`, `is_complete_for_threshold`), `speedtest_servers` (`bandwidth_cap_mbps`) | `API-SES-05` | `CONFIRMED` |
 | `WU-F18` | `WU-S01` (State `RESULT`), `WU-C06` | `surveys`, `affected_activities`, `survey_affected_activities`, `measurement_sessions`, `measurements` | `API-PUB-01`, `API-SUR-01` | `CONFIRMED` |
-| `WU-F19` | `WU-S02`, `WU-C08` | `measurements`, `administrative_units`, `system_configs` | `API-MAP-01`, `API-MAP-03` | `CONFIRMED` |
+| `WU-F19` | `WU-S02`, `WU-C08` | `measurements`, `administrative_units`, `system_configs` | `API-PUB-04`, `API-MAP-01`, `API-MAP-03` *(nạp ranh giới nền Phường/Xã theo viewport khi `zoom ≥ 9.5` — `DL-058`)* | `CONFIRMED` |
 | `WU-F20` | `WU-S02`, `WU-C09`, `WU-C02` | `measurements`, `surveys`, `administrative_units`, `system_configs` | `API-MAP-02`, `API-MAP-04` | `CONFIRMED` |
 | `WU-F21` | `WU-C01`, `WU-C07`, `WU-S02` | `system_configs` (`system_mode`) | `API-PUB-01`, `API-MAP-01`, `API-MAP-03` | `CONFIRMED` |
-| `WU-F22` | `WU-S02` (Sidebar lọc 2 cấp) | `measurements`, `administrative_units`, `system_configs` | `API-PUB-02`, `API-PUB-03`, `API-MAP-01`, `API-MAP-03` | `CONFIRMED` |
+| `WU-F22` | `WU-S02` (Sidebar lọc Tỉnh + Tìm kiếm Phường/Xã toàn quốc) | `measurements`, `administrative_units`, `system_configs` | `API-PUB-02`, `API-PUB-03`, `API-PUB-04`, `API-MAP-01`, `API-MAP-03` *(kèm `wards-index.json` tĩnh theo `DL-057`, `DL-058`)* | `CONFIRMED` |
 | `WU-F23` | Xử lý nền + `WU-S02` (Banner chế độ `DEMO` — ẩn nguồn ở Client theo `DL-048`) | `measurements` (`source`), `system_configs` (`system_mode`) | `API-MAP-01`, `API-MAP-02`, `API-MAP-03`, `API-MAP-04` | `CONFIRMED` |
 | `WU-F24` | `WU-S03` (Accordion mở rộng), `WU-C02` | *(Lưu cục bộ trên trình duyệt — tối đa 200 bản ghi quay vòng, X6)* | *(Không cần API — hoạt động cả khi Offline)* | `CONFIRMED` |
 | `WU-F25` | `WU-S03`, `WU-M04` | *(Xóa cục bộ trên trình duyệt — không ảnh hưởng server)* | *(Không cần API)* | `CONFIRMED` |
@@ -51,9 +51,9 @@
 | `AD-F03` (Xem bản đồ thống kê áp ngưỡng ≥ 5) | Web Admin — Map (Sơn) | `measurements`, `surveys`, `administrative_units`, `system_configs` | `API-PUB-02`, `API-PUB-03`, `API-MAP-01`, `API-MAP-02`, `API-MAP-03`, `API-MAP-04` | `CONFIRMED` |
 | `AD-F04` (Xếp hạng khu vực theo 1 chỉ số, nút gạt `Phường/Xã \| Ô H3 Res 9`, gộp `GPS + MANUAL`) | Web Admin — Rankings (Sơn) | `measurements`, `surveys`, `survey_affected_activities`, `affected_activities`, `administrative_units`, `system_configs` | `API-MAP-05` | `CONFIRMED` |
 | `AD-F05` (Xem 100% danh sách & chi tiết dữ liệu đo) | Web Admin — Measurements (Sơn) | `measurements`, `measurement_sessions`, `surveys`, `survey_affected_activities`, `affected_activities`, `administrative_units`, `moderation_logs`, `admins` | `API-MOD-01`, `API-MOD-02` | `CONFIRMED` |
-| `AD-F06` (Kiểm duyệt `INVALID` / hoàn tác `VALID` & Nhật ký) | Web Admin — Moderation (Sơn) | `measurements`, `moderation_logs`, `admins` | `API-MOD-03`, `API-MOD-04` | `CONFIRMED` |
+| `AD-F06` (Kiểm duyệt `INVALID` / Bỏ duyệt `VALID → FLAGGED` / Hoàn tác & Nhật ký Cách A) | Web Admin — Moderation (Sơn) | `measurements`, `moderation_logs`, `admins` | `API-MOD-03`, `API-MOD-04` | `CONFIRMED` |
 | `AD-F07` (Xuất dữ liệu CSV có `h3_index` & Báo cáo Excel/PDF) | Web Admin — Exports (Sơn) | `measurements`, `surveys`, `survey_affected_activities`, `affected_activities`, `administrative_units`, `system_configs` | `API-MOD-05` | `CONFIRMED` |
-| `AD-F08` (Chuyển chế độ `DEMO`/`PRODUCTION` & sửa cấu hình) | Web Admin — System Config (Sơn) | `system_configs`, `admins` | `API-CFG-01`, `API-CFG-02`, `API-CFG-03` | `CONFIRMED` |
+| `AD-F08` (Quản lý 16 khóa cấu hình PoC; `system_mode = DEMO` chỉ đọc ở PoC — `DL-056`) | Web Admin — System Config (Sơn) | `system_configs`, `admins` | `API-CFG-01`, `API-CFG-02`, `API-CFG-03` | `CONFIRMED` |
 | `AD-F09` (Quản lý máy chủ đo LibreSpeed & trần `CAPPED`) | Web Admin — Servers (Sơn) | `speedtest_servers` | `API-CFG-04`, `API-CFG-05` | `CONFIRMED` |
 
 ---

@@ -216,18 +216,18 @@
                   </div>
                 </label>
 
-                <!-- Option 2: Manual 3-step (Tỉnh -> Phường -> Chạm ô ~175 m trên bản đồ) -->
+                <!-- Option 2: Manual (Tìm Phường/Xã toàn quốc -> Chạm ô ~175 m trên bản đồ, giữ chạm Tỉnh/Phường dự phòng) -->
                 <label class="loc-option" id="loc-card-manual">
                   <input type="radio" name="locMode" value="MANUAL" onchange="handleLocationModeChange('MANUAL')" />
                   <div class="loc-body">
-                    <div class="loc-title">🏘️ Tự chọn vị trí (Tỉnh/Thành → Phường/Xã → Ô ~175 m)</div>
-                    <div class="loc-desc">Chọn Tỉnh/Phường có ô tìm kiếm nhanh rồi chạm chọn một ô khu vực ~175 m trên bản đồ (không lưu địa chỉ nhà).</div>
+                    <div class="loc-title">🏘️ Tự chọn vị trí (Tìm Phường/Xã → Chọn ô ~175 m)</div>
+                    <div class="loc-desc">Gõ tên Phường/Xã toàn quốc (hoặc chạm chọn trên bản đồ) rồi chạm chọn một ô khu vực ~175 m (không lưu địa chỉ nhà).</div>
                     <div id="manual-loc-panel" class="loc-detail hidden">
                       <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap;">
                         <button type="button" class="btn btn-outline btn-sm" onclick="openWardPickerModal()">
-                          🗺️ Chọn vị trí trên bản đồ (3 bước)
+                          🗺️ Chọn vị trí trên bản đồ
                         </button>
-                        <div id="manual-cell-status" class="gps-chip">Chưa chọn vị trí — chọn Tỉnh/TP → Phường/Xã → Ô ~175 m</div>
+                        <div id="manual-cell-status" class="gps-chip">Chưa chọn vị trí — tìm Phường/Xã → chọn ô ~175 m</div>
                       </div>
                     </div>
                   </div>
@@ -550,17 +550,26 @@
             </select>
           </div>
 
-          <!-- Region (2-level cascading: Tỉnh/Thành -> Phường/Xã) -->
-          <div class="filter-block">
-            <label class="filter-label">Khu vực</label>
+          <!-- Region (Dropdown Tỉnh/TP + Combobox tìm & chọn Phường/Xã toàn quốc — DL-057) -->
+          <div class="filter-block map-region-filter">
+            <label class="filter-label" for="filter-province">Khu vực</label>
             <select id="filter-province" class="form-control" onchange="handleMapProvinceChange()">
               <option value="ALL">Tất cả Tỉnh / Thành phố</option>
             </select>
-            <input id="filter-ward-search" type="search" class="form-control form-control-sm" placeholder="🔍 Tìm nhanh Phường / Xã..." oninput="filterMapWardOptions()" disabled style="margin-top:6px;" />
-            <select id="filter-ward" class="form-control" onchange="handleMapWardChange()" disabled style="margin-top:6px;">
-              <option value="ALL">-- Tất cả Phường / Xã --</option>
-            </select>
-            <p class="field-hint">Chọn Tỉnh/Thành phố trước để lọc chi tiết theo Phường/Xã.</p>
+            <div class="picker-search-wrap map-ward-search-wrap" id="map-ward-search-wrap">
+              <input id="filter-ward-search" type="search" class="form-control form-control-sm picker-search-input"
+                placeholder="🔍 Tìm Phường/Xã toàn quốc (VD: Sài Gòn, Tân An...)"
+                autocomplete="off" role="combobox" aria-expanded="false"
+                aria-controls="filter-ward-dropdown" aria-autocomplete="list"
+                oninput="handleMapWardSearchInput()"
+                onfocus="handleMapWardSearchFocus()"
+                onkeydown="handleMapWardSearchKeydown(event)" />
+              <button type="button" id="filter-ward-search-clear" class="picker-search-clear hidden"
+                onclick="clearMapWardSelection()" aria-label="Bỏ chọn Phường/Xã">✕</button>
+              <div id="filter-ward-dropdown" class="picker-ward-dropdown map-ward-dropdown hidden" role="listbox" aria-label="Danh sách Phường/Xã lọc bản đồ"></div>
+            </div>
+            <input type="hidden" id="filter-ward" value="ALL" />
+            <p class="field-hint">Chọn Tỉnh/TP ở trên hoặc gõ trực tiếp tên Phường/Xã toàn quốc để lọc &amp; phóng tới khu vực.</p>
           </div>
 
           <!-- Connection & ISP -->
@@ -823,36 +832,42 @@
     </div>
   </div>
 
-  <!-- WU-M03: Manual 3-Step H3 Grid Picker Map Modal (DL-055) -->
+  <!-- WU-M03: Manual H3 Grid Picker Map Modal (DL-055 / DL-057) -->
   <div id="modal-ward-picker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ward-picker-title" onclick="handleBackdropClose(event, 'modal-ward-picker')">
     <div class="modal-card modal-lg">
       <div class="modal-header-row">
         <div>
-          <h2 id="ward-picker-title" class="modal-title" style="margin:0;">Chọn khu vực trên bản đồ (3 bước)</h2>
-          <p class="card-sub">Bước 1–2: Chọn Phường/Xã trên bản đồ · Bước 3: Chạm vào 1 ô lục giác ~175 m nơi bạn đang ở (không lưu địa chỉ nhà).</p>
+          <h2 id="ward-picker-title" class="modal-title" style="margin:0;">Chọn khu vực trên bản đồ</h2>
+          <p class="card-sub">Bước 1: Gõ tìm tên Phường/Xã toàn quốc (hoặc chạm chọn Tỉnh → Phường trên bản đồ) · Bước 2: Chạm vào 1 ô lục giác ~175 m nơi bạn đang ở (không lưu địa chỉ nhà).</p>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-ward-picker')">✕</button>
       </div>
       <div class="ward-picker-grid">
         <div class="picker-toolbar">
-          <span id="picker-step-badge" class="badge badge-aqua">Bước 1/3: Chọn Tỉnh/TP</span>
+          <span id="picker-step-badge" class="badge badge-aqua">Bước 1/2: Chọn Phường/Xã</span>
           <div class="picker-controls">
-            <select id="picker-prov-select" class="form-control form-control-sm" onchange="pickerSelectProvince(this.value)">
-              <option value="">-- Chọn Tỉnh / Thành phố --</option>
-            </select>
-            <input id="picker-ward-search" type="search" class="form-control form-control-sm" placeholder="🔍 Tìm Phường/Xã..." oninput="filterPickerWardOptions()" disabled />
-            <select id="picker-ward-select" class="form-control form-control-sm" onchange="pickerSelectWard(this.value)" disabled>
-              <option value="">-- Chọn Phường / Xã --</option>
-            </select>
-            <button type="button" id="picker-back-btn" class="btn btn-outline btn-sm hidden" onclick="pickerStepBack()">← Quay lại</button>
+            <div class="picker-search-wrap" id="picker-search-wrap">
+              <input id="picker-ward-search" type="search" class="form-control form-control-sm picker-search-input"
+                placeholder="🔍 Gõ tên Phường/Xã (VD: Sài Gòn, Tân An, Ba Đình...)"
+                autocomplete="off" role="combobox" aria-expanded="false"
+                aria-controls="picker-ward-dropdown" aria-autocomplete="list"
+                oninput="handlePickerWardSearchInput()"
+                onfocus="handlePickerWardSearchFocus()"
+                onkeydown="handlePickerWardSearchKeydown(event)" />
+              <button type="button" id="picker-ward-search-clear" class="picker-search-clear hidden"
+                onclick="clearPickerWardSearch()" aria-label="Xóa từ khóa">✕</button>
+              <div id="picker-ward-dropdown" class="picker-ward-dropdown hidden" role="listbox" aria-label="Danh sách Phường/Xã phù hợp"></div>
+            </div>
+            <button type="button" id="picker-back-btn" class="btn btn-outline btn-sm hidden" onclick="pickerStepBack()">← Chọn lại</button>
           </div>
         </div>
         <div class="ward-picker-map">
           <div id="picker-leaflet-map" class="picker-leaflet-host"></div>
           <div id="picker-map-hint" class="picker-map-hint hidden"></div>
         </div>
+        <div id="picker-boundary-prompt" class="picker-boundary-prompt hidden" role="status" aria-live="polite"></div>
         <div class="ward-picker-selected">
-          Khu vực đang chọn: <strong id="ward-picker-label">Chưa chọn (hãy chọn Tỉnh/TP → Phường/Xã rồi chạm 1 ô ~175 m trên bản đồ)</strong>
+          Khu vực đang chọn: <strong id="ward-picker-label">Chưa chọn (gõ tên Phường/Xã ở trên hoặc chạm chọn Tỉnh/TP trên bản đồ)</strong>
         </div>
       </div>
       <div class="modal-actions" style="justify-content:flex-end;">

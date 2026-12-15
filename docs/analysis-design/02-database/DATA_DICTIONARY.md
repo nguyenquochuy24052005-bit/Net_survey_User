@@ -1,9 +1,9 @@
 # DATA DICTIONARY — NET SURVEY (ĐỀ TÀI N2.3)
 
-**Phiên bản:** 1.3 (Chốt Giai đoạn 2 — Khớp 100% với `DATABASE_ERD.dbml`, cập nhật `DL-048`–`DL-055` + đồng bộ kiểm duyệt & 16 khóa cấu hình PoC: 12/12/2026)  
-**Ngày lập:** 28/11/2026 (Cập nhật: 12/12/2026)  
+**Phiên bản:** 1.4 (Chốt Giai đoạn 2 — Khớp 100% với `DATABASE_ERD.dbml`, cập nhật `DL-048`–`DL-058` + đồng bộ kiểm duyệt & 16 khóa cấu hình PoC: 13/12/2026)  
+**Ngày lập:** 28/11/2026 (Cập nhật: 13/12/2026)  
 **Hệ quản trị CSDL:** PostgreSQL 16+ kết hợp **PostGIS 3+** (1 Database chung cho Web User & Web Admin)  
-**Tài liệu đối chiếu:** [DATABASE_ERD.dbml](file:///c:/Net_Survey/docs/analysis-design/02-database/DATABASE_ERD.dbml) · [00_schema_ddl.sql](file:///c:/Net_Survey/data-seeds/sql/00_schema_ddl.sql) · [DECISION_LOG.md](file:///c:/Net_Survey/docs/analysis-design/00-context/DECISION_LOG.md)
+**Tài liệu đối chiếu:** [DATABASE_ERD.dbml](./DATABASE_ERD.dbml) · [00_schema_ddl.sql](../../../data-seeds/sql/00_schema_ddl.sql) · [DECISION_LOG.md](../00-context/DECISION_LOG.md)
 
 ---
 
@@ -42,7 +42,7 @@
 | `isp_enum` | `VNPT`, `VIETTEL`, `MOBIFONE`, `FPT_TELECOM`, `OTHER`, `UNKNOWN` | Danh sách nhà mạng (`DL-016`). |
 | `connection_type_enum` | `MOBILE_4G`, `MOBILE_5G`, `WIFI`, `ETHERNET_LAN`, `OTHER`, `UNKNOWN` | Phương thức kết nối; dùng `MOBILE_4G`/`MOBILE_5G` để hợp lệ cú pháp Enum trong Java Spring Boot & DBML (`DL-016`). |
 | `fixed_line_type_enum` | `FTTH`, `OTHER_FIXED`, `UNKNOWN`, `NOT_APPLICABLE` | Loại đường truyền cố định (`DL-016`, `DL-043`). |
-| `location_type_enum` | `GPS`, `MANUAL`, `NONE` | 3 trường hợp vị trí ẩn danh (`DL-020`, `DL-055` — cả `GPS` và `MANUAL` 3 bước đều có `h3_index` Res 9 + `ward_code`). |
+| `location_type_enum` | `GPS`, `MANUAL`, `NONE` | 3 trường hợp vị trí ẩn danh (`DL-020`, `DL-055`, `DL-057`, `DL-058` — cả `GPS` và `MANUAL` (tìm Phường/Xã toàn quốc hoặc chạm bản đồ -> chọn ô H3 Res 9) đều có `h3_index` Res 9 + `ward_code` theo quy tắc 1–1 tâm ô H3). |
 | `bandwidth_metric_status_enum` | `OK`, `CAPPED`, `FAILED`, `NOT_RUN` | Trạng thái riêng cho `download_status` và `upload_status` (`DL-022`). |
 | `latency_metric_status_enum` | `OK`, `FAILED`, `NOT_RUN` | Trạng thái riêng cho `ping_status` và `jitter_status` (`DL-022`). |
 | `validation_status_enum` | `VALID`, `FLAGGED`, `INVALID` | Trạng thái kiểm duyệt tổng thể của bản ghi đo (`DL-022`, `DL-044`). |
@@ -75,7 +75,7 @@
 ---
 
 ### 3.2. Bảng `administrative_units`
-- **Mục đích:** Lưu danh mục đơn vị hành chính 2 cấp toàn quốc theo cơ cấu **34 Tỉnh/Thành phố → Phường/Xã mới**, phục vụ dropdown 2 cấp, bước 1–2 của Modal chọn ô H3 `WU-M03`, lớp bản đồ Phường/Xã và truy vấn không gian PostGIS suy `ward_code` từ tâm ô **Uber H3 Res 9** (`DL-055`).
+- **Mục đích:** Lưu danh mục đơn vị hành chính 2 cấp toàn quốc theo cơ cấu **34 Tỉnh/Thành phố → Phường/Xã mới**, phục vụ dropdown 2 cấp, Modal chọn vị trí `WU-M03` (tìm Phường/Xã toàn quốc & chạm bản đồ dự phòng, `DL-057`), viền nền Tỉnh/Phường khi phóng to bản đồ `WU-S02` (`DL-058`), lớp bản đồ Phường/Xã và truy vấn không gian PostGIS suy `ward_code` từ tâm ô **Uber H3 Res 9** (`DL-055`, `DL-058`).
 - **Phân công:** Huy (`CONFIRMED`)
 - **Quan hệ:** Tự tham chiếu `parent_code → administrative_units.code` (`PROVINCE 1 – N WARD`); `1 – N` tới `measurements.province_code` và `measurements.ward_code`.
 - **Business Rules:** `BR-04`, `DL-020`, `DL-021` (cột ranh giới `boundary_geom` **cho phép `NULL`** để không chặn tiến độ; bỏ cấp Khu phố/Thôn/Ấp).
@@ -90,7 +90,7 @@
 | `name` | `varchar(120)` | — | NO | — | Tên ngắn gọn hiển thị trên bộ lọc/nhãn bản đồ | NOT NULL |
 | `full_name` | `varchar(160)` | — | NO | — | Tên hành chính đầy đủ (vd: `Phường Sài Gòn`) | NOT NULL |
 | `centroid_geom` | `geometry(Point, 4326)` | — | YES | `NULL` | Tọa độ tâm phục vụ zoom bản đồ tới khu vực lọc | PostGIS Point SRID 4326 |
-| `boundary_geom` | `geometry(MultiPolygon, 4326)` | — | YES | `NULL` | Đa giác ranh giới đã simplify từ OSM Việt Nam (cho phép `NULL` theo `DL-021`) | PostGIS MultiPolygon SRID 4326, GiST Index |
+| `boundary_geom` | `geometry(MultiPolygon, 4326)` | — | YES | `NULL` | Đa giác ranh giới đã simplify từ `vietnamese-provinces-database v5.2.0` (`DL-049`; cho phép `NULL` theo `DL-021`) | PostGIS MultiPolygon SRID 4326, GiST Index |
 | `is_active` | `boolean` | — | NO | `true` | Trạng thái còn hiệu lực hành chính | NOT NULL |
 | `created_at` | `timestamptz` | — | NO | `now()` | Thời điểm tạo bản ghi | NOT NULL |
 | `updated_at` | `timestamptz` | — | NO | `now()` | Thời điểm cập nhật gần nhất | NOT NULL |
@@ -153,10 +153,10 @@
 | `isp_other_name` | `varchar(50)` | — | YES | `NULL` | Tên nhà mạng nhập tay khi `isp = 'OTHER'` (đã chuẩn hóa `trim`/gom khoảng trắng, `DL-038`) | CHECK `(isp = 'OTHER' AND length(btrim) BETWEEN 2 AND 50) OR (isp <> 'OTHER' AND IS NULL)` |
 | `connection_type` | `connection_type_enum` | — | NO | `'UNKNOWN'` | Phương thức kết nối (`MOBILE_4G`, `MOBILE_5G`, `WIFI`, `ETHERNET_LAN`, `OTHER`, `UNKNOWN`) | NOT NULL |
 | `fixed_line_type` | `fixed_line_type_enum` | — | NO | `'UNKNOWN'` | Loại đường truyền cố định (`FTTH`, `OTHER_FIXED`, `UNKNOWN`, `NOT_APPLICABLE`) | CHECK: nếu `connection_type IN ('MOBILE_4G','MOBILE_5G')` thì bắt buộc `'NOT_APPLICABLE'` (`DL-043`) |
-| `location_type` | `location_type_enum` | — | NO | — | Trường hợp vị trí: `GPS` (định vị thiết bị), `MANUAL` (chọn 3 bước Tỉnh → Phường → chạm ô H3), hoặc `NONE` (`DL-055`) | NOT NULL; CHECK đồng bộ với `h3_index`/`province_code`/`ward_code` |
+| `location_type` | `location_type_enum` | — | NO | — | Trường hợp vị trí: `GPS` (định vị thiết bị), `MANUAL` (tìm Phường/Xã toàn quốc hoặc chạm bản đồ dự phòng → chọn ô H3 theo quy tắc 1–1 tâm ô), hoặc `NONE` (`DL-055`, `DL-057`, `DL-058`) | NOT NULL; CHECK đồng bộ với `h3_index`/`province_code`/`ward_code` |
 | `h3_index` | `char(15)` | — | YES | `NULL` | Mã ô lục giác **Uber H3 Res 9** (15 ký tự hex, cạnh ~175 m) từ Client (`h3-js`); tuyệt đối không lưu GPS gốc (`DL-055`) | CHECK: NOT NULL & khớp regex `^89[0-9a-f]{13}$` khi `GPS` hoặc `MANUAL`; `NULL` khi `NONE` |
-| `province_code` | `varchar(20)` | FK | YES | `NULL` | Mã Tỉnh/Thành phố (34 tỉnh mới) từ chọn thủ công 3 bước hoặc suy từ `ward_code` của tâm ô H3 | FK → `administrative_units.code`; NOT NULL khi `MANUAL`; `NULL` khi `NONE` |
-| `ward_code` | `varchar(20)` | FK | YES | `NULL` | Mã Phường/Xã từ chọn thủ công 3 bước hoặc Backend tính từ tâm ô H3 qua PostGIS (`ST_Contains` / fallback `ST_DWithin` ~500 m) | FK → `administrative_units.code`; NOT NULL khi `MANUAL`; `NULL` khi `NONE` |
+| `province_code` | `varchar(20)` | FK | YES | `NULL` | Mã Tỉnh/Thành phố (34 tỉnh mới) từ chọn thủ công `WU-M03` hoặc suy từ `ward_code` của tâm ô H3 (`DL-058`) | FK → `administrative_units.code`; NOT NULL khi `MANUAL`; `NULL` khi `NONE` |
+| `ward_code` | `varchar(20)` | FK | YES | `NULL` | Mã Phường/Xã: bắt buộc khi `MANUAL` (Backend xác thực `ST_Contains(boundary_geom, tâm_ô_H3)`); Backend tính từ tâm ô H3 khi `GPS` qua PostGIS (`ST_Contains` / fallback `ST_DWithin` ~500 m) — quy tắc 1–1 tuyệt đối (`DL-058`) | FK → `administrative_units.code`; NOT NULL khi `MANUAL`; `NULL` khi `NONE` |
 | `ping_ms` | `numeric(8,2)` | — | YES | `NULL` | Độ trễ Ping (ms) | CHECK `>= 0`; NOT NULL ⇔ `ping_status = 'OK'` |
 | `ping_status` | `latency_metric_status_enum` | — | NO | `'NOT_RUN'` | Trạng thái riêng của chỉ số Ping (`OK`, `FAILED`, `NOT_RUN`) | NOT NULL |
 | `jitter_ms` | `numeric(8,2)` | — | YES | `NULL` | Độ biến động Jitter (ms) | CHECK `>= 0`; NOT NULL ⇔ `jitter_status = 'OK'` |
@@ -281,7 +281,7 @@
 - **Mục đích:** Ghi nhận nhật ký bất biến (append-only) cho mọi thao tác kiểm duyệt dữ liệu đo của Admin (duyệt `FLAGGED → VALID`, bỏ duyệt `VALID → FLAGGED`, đánh dấu `→ INVALID` kèm lý do, hoặc hoàn tác `INVALID → VALID / FLAGGED`).
 - **Phân công:** Sơn (`CONFIRMED`)
 - **Quan hệ:** `N – 1` tới `measurements.id`; `N – 1` tới `admins.id`.
-- **Business Rules:** `BR-08`, `DL-032` (không xóa cứng dữ liệu đo gốc; mọi thay đổi `validation_status` từ Admin bắt buộc ghi log kèm lý do). **Theo Cách A (giữ nguyên 10 bảng / 96 cột):** trạng thái hiển thị *"Hợp lệ từ đầu"* (`VALID` chưa có dòng nào trong `moderation_logs`) vs *"Đã duyệt bởi Admin"* (`VALID` đã từng có bản ghi trong `moderation_logs`) được suy trực tiếp từ bảng này.
+- **Business Rules:** `BR-08`, `DL-032`, `DL-056` (không xóa cứng dữ liệu đo gốc; mọi thay đổi `validation_status` từ Admin bắt buộc ghi log kèm lý do). **Theo Cách A (`DL-056`, giữ nguyên 10 bảng / 96 cột):** trạng thái hiển thị *"Hợp lệ từ đầu"* (`VALID` chưa có dòng nào trong `moderation_logs`) vs *"Đã duyệt bởi Admin"* (`VALID` đã từng có bản ghi trong `moderation_logs`) được suy trực tiếp từ bảng này, đồng thời hỗ trợ thao tác Bỏ duyệt `VALID → FLAGGED`.
 - **Enum:** `validation_status_enum`.
 - **Index:** `idx_mod_logs_measurement_time` trên `(measurement_id, created_at)`; `idx_mod_logs_admin_time` trên `(admin_id, created_at)`.
 
@@ -301,7 +301,7 @@
 - **Mục đích:** Lưu tập trung toàn bộ **16 khóa cấu hình động** của hệ thống (`system_mode` cố định `DEMO` chỉ đọc ở PoC, ngưỡng 5 phiên, ngưỡng `CAPPED`, bộ Rate Limit `DEMO`, quy tắc `FLAGGED`, `consent_version`) để Admin điều chỉnh không cần deploy lại.
 - **Phân công:** Sơn (`CONFIRMED`)
 - **Quan hệ:** `N – 1` tới `admins.id` qua `updated_by`.
-- **Business Rules:** `DL-025`, `DL-030`, `DL-031`, `DL-037`, `DL-045` (khởi tạo cố định `system_mode = 'DEMO'` chỉ đọc ở PoC; bỏ 7 khóa `prod_*` và chốt `demo_max_concurrent_sessions = 3`; lưu trực tiếp `updated_by` + `updated_at`, không tạo bảng `config_change_logs`).
+- **Business Rules:** `DL-025`, `DL-030`, `DL-031`, `DL-037`, `DL-045`, `DL-056` (khởi tạo cố định `system_mode = 'DEMO'` chỉ đọc ở PoC; bỏ 7 khóa `prod_*` và chốt `demo_max_concurrent_sessions = 3`; lưu trực tiếp `updated_by` + `updated_at`, không tạo bảng `config_change_logs`).
 - **Enum:** `config_value_type_enum`.
 
 | Field | Data Type | PK/FK | Nullable | Default | Description | Constraints |

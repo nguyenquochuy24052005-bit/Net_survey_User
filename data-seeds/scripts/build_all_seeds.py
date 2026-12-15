@@ -49,7 +49,7 @@ OOKLA_YEAR = 2026
 OOKLA_QUARTER = 3
 OOKLA_DATE = "2026-07-01"
 
-ROOT_DIR = Path(__file__).resolve().parent.parent  # c:\Project\data-seeds
+ROOT_DIR = Path(__file__).resolve().parent.parent  # <repo-root>/data-seeds
 SQL_DIR = ROOT_DIR / "sql"
 GEOJSON_OUT_DIR = ROOT_DIR / "geojson_by_province"
 

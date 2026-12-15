@@ -942,6 +942,8 @@ body {
   z-index: 1;
 }
 .picker-toolbar {
+  position: relative;
+  z-index: 500;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -960,6 +962,154 @@ body {
 .picker-controls .form-control-sm {
   min-width: 145px;
   max-width: 195px;
+}
+.picker-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 260px;
+}
+.picker-search-input {
+  width: 100%;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding-right: 30px;
+}
+.picker-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.picker-search-clear:hover {
+  background: #F4F9F9;
+  color: var(--text-main);
+}
+.picker-ward-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 600;
+  background: #FFFFFF;
+  border: 1.5px solid var(--color-aqua);
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(15, 41, 58, 0.16);
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.picker-ward-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+.picker-ward-option:hover,
+.picker-ward-option.active {
+  background: #EDF7F9;
+}
+.picker-ward-option.active {
+  outline: 1.5px solid var(--color-primary);
+  outline-offset: -1.5px;
+}
+.pwo-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  row-gap: 2px;
+}
+.pwo-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F293A;
+}
+.pwo-name mark,
+.pwo-prov mark {
+  background: #FEF3C7;
+  color: #0F293A;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.pwo-dup-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pwo-prov {
+  font-size: 12px;
+  color: #4A6572;
+  line-height: 1.3;
+}
+.pwo-prov.is-dup {
+  font-weight: 700;
+  color: #0F293A;
+  background: #FFFBEB;
+  border-left: 3px solid #e99a28;
+  padding: 2px 7px;
+  border-radius: 4px;
+  display: inline-block;
+  width: fit-content;
+}
+.picker-dropdown-meta,
+.picker-dropdown-empty {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #4A6572;
+  background: #F4F9F9;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+.picker-dropdown-meta + .picker-ward-option,
+.picker-ward-option + .picker-dropdown-meta {
+  margin-top: 3px;
+}
+.map-region-filter {
+  position: relative;
+  z-index: 20;
+}
+.map-ward-search-wrap {
+  min-width: 0;
+  width: 100%;
+}
+.map-ward-dropdown {
+  max-height: 240px;
+  z-index: 40;
+}
+.map-ward-dropdown.open-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+  box-shadow: 0 -10px 26px rgba(15, 41, 58, 0.16);
+}
+.pwo-all-option {
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
 }
 .ward-picker-map {
   position: relative;
@@ -1361,6 +1511,26 @@ body {
 .ward-poly:hover { fill: #7CC4D9; }
 .ward-poly.selected { fill: #0c7eb4; }
 .ward-picker-selected { margin-top: 10px; font-size: 13.5px; }
+.picker-boundary-prompt {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1.5px solid #e1aa70;
+  color: #0F293A;
+  font-size: 12.5px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker-boundary-prompt-msg { margin: 0; }
+.picker-boundary-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
 
 /* ========== QA POPOVER & TOAST ========== */
 .qa-menu-wrap {
@@ -1560,11 +1730,15 @@ body {
   .modal-card { padding: 14px; border-radius: 14px; }
   #modal-ward-picker .card-sub { display: none; }
   .picker-toolbar { flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 6px; }
-  .picker-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .picker-controls { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .picker-search-wrap { flex: 1; min-width: 0; }
   .picker-controls .form-control-sm { min-width: 0; max-width: none; width: 100%; }
+  .picker-ward-dropdown { max-height: 205px; }
+  #picker-back-btn { flex-shrink: 0; }
   .picker-leaflet-host { height: 210px; }
   .picker-map-hint { max-width: calc(100% - 64px); font-size: 11px; }
   .ward-picker-selected { margin-top: 6px; font-size: 12.5px; }
+  .picker-boundary-prompt { padding: 8px 10px; font-size: 12px; gap: 6px; }
   #modal-ward-picker .modal-actions { margin-top: 10px; }
 
   .map-workspace { height: calc(100vh - var(--topbar-h) - 60px); min-height: 420px; }

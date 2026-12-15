@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE_PATH = ROOT / "docs" / "analysis-design" / "01-web-user" / "prototype" / "geo-bundle.js"
 SEED04_PATH = ROOT / "data-seeds" / "sql" / "04_seed_simulated_demo.sql"
+GEOJSON_DIR = ROOT / "data-seeds" / "geojson_by_province"
 
 SRC_ENUM = ["REAL", "SIMULATED", "PUBLIC"]
 ISP_ENUM = ["VNPT", "VIETTEL", "MOBIFONE", "FPT_TELECOM", "OTHER", "UNKNOWN"]
@@ -243,6 +244,21 @@ def main() -> None:
         "conn": CONN_ENUM,
     }
 
+    # Embed 100% of 34 Provinces & 3,321 Wards GeoJSON so file:// prototype works without CORS fetch
+    payload["provincesGeoJson"] = json.loads((GEOJSON_DIR / "vn_34_provinces.geojson").read_text(encoding="utf-8"))
+    wards_by_prov: dict[str, dict] = {}
+    for wf in sorted(GEOJSON_DIR.glob("*_wards.geojson")):
+        prov_code = wf.name.split("_")[0]
+        wards_by_prov[prov_code] = json.loads(wf.read_text(encoding="utf-8"))
+    payload["wardsGeoJsonByProvince"] = wards_by_prov
+
+    prov_count = len(payload["provincesGeoJson"].get("features", []))
+    ward_prov_count = len(payload["wardsGeoJsonByProvince"])
+    ward_feat_count = sum(len(fc.get("features", [])) for fc in payload["wardsGeoJsonByProvince"].values())
+    assert prov_count == 34, f"Expected 34 province features, got {prov_count}"
+    assert ward_prov_count == 34, f"Expected 34 province ward files, got {ward_prov_count}"
+    assert ward_feat_count == 3321, f"Expected 3321 ward features, got {ward_feat_count}"
+
     # Verify Sai Gon ward H3 coordinate
     try:
         import h3  # type: ignore
@@ -252,11 +268,11 @@ def main() -> None:
     except Exception as exc:  # pragma: no cover
         print("Note: python h3 check skipped:", exc)
 
-    header = raw[:idx]
+    header = "// Auto-generated real GIS (34 Provinces & 3,321 Wards) & Uber H3 Res 9 bundle from data-seeds/ (DL-049, DL-052, DL-055, DL-058)\n"
     out_text = header + prefix + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
     BUNDLE_PATH.write_text(out_text, encoding="utf-8")
     size_mb = BUNDLE_PATH.stat().st_size / (1024 * 1024)
-    print(f"Updated {BUNDLE_PATH} ({size_mb:.2f} MB), cells={len(payload['h3Cells'])}, buckets={total_buckets}")
+    print(f"Updated {BUNDLE_PATH} ({size_mb:.2f} MB), provinces={prov_count}, wards={ward_feat_count}, cells={len(payload['h3Cells'])}, buckets={total_buckets}")
 
 
 if __name__ == "__main__":

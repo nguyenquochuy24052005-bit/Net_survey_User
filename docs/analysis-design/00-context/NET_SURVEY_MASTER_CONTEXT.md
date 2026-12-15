@@ -1,10 +1,10 @@
 # NET SURVEY — MASTER PROJECT CONTEXT (ĐỀ TÀI N2.3)
 
-**Phiên bản:** 1.3 (Cập nhật đồng bộ `DL-048`–`DL-055` — Uber H3 Res 9 ngày 11/12/2026)  
-**Ngày lập:** 27/11/2026 (Cập nhật: 11/12/2026)  
+**Phiên bản:** 1.6 (Cập nhật đồng bộ `DL-048`–`DL-058` & Tiến độ đóng mốc Tuần 6 — 13/12/2026)  
+**Ngày lập:** 27/11/2026 (Cập nhật: 13/12/2026)  
 **Đối tượng sử dụng:** Nhóm phát triển (Huy, Sơn, Đức), Giảng viên/Mentor, và AI Coding/Analysis Assistant  
-**Phạm vi tài liệu hiện tại:** Phân tích và thiết kế hệ thống (KHÔNG viết code ứng dụng sản phẩm).  
-**Tài liệu đối chiếu đi kèm:** [DECISION_LOG.md](file:///c:/Project/docs/analysis-design/00-context/DECISION_LOG.md)
+**Trạng thái & Giai đoạn hiện tại:** Đã hoàn tất 100% Giai đoạn Phân tích & Thiết kế (đóng mốc Tuần 6 HKDN ngày 12/12/2026) — **Chính thức chuyển sang Giai đoạn Lập trình (Implementation)** từ Tuần 7 (13/12/2026).  
+**Tài liệu đối chiếu đi kèm:** [DECISION_LOG.md](./DECISION_LOG.md)
 
 > **Nguyên tắc đọc tài liệu:** Mọi thông tin đều được gắn nhãn trạng thái xác thực (`CONFIRMED`, `PROPOSED`, `PENDING`, `REJECTED`). Tuyệt đối không coi nội dung `PROPOSED` hoặc `PENDING` là quyết định chính thức khi chưa có xác nhận. Khi thiếu căn cứ, ghi rõ `CHƯA ĐỦ DỮ LIỆU ĐỂ XÁC ĐỊNH`.
 
@@ -37,10 +37,10 @@
 - **Web User (PWA):**
   - Modal thông báo & đồng ý quyền riêng tư lần đầu (kèm popup Chính sách quyền riêng tư).
   - Khai báo thông tin kết nối bắt buộc trước khi đo (nhớ lựa chọn gần nhất cục bộ).
-  - Cung cấp vị trí theo 3 trường hợp (`DL-055`): GPS → **Uber H3 Res 9 (cạnh ~175 m)** ngay tại Client; Chọn thủ công 3 bước bắt buộc **Tỉnh/Thành phố → Phường/Xã → Chạm chọn ô lục giác H3 Res 9 (~175 m)** trên bản đồ; hoặc Từ chối cả hai (`NONE`).
+  - Cung cấp vị trí theo 3 trường hợp (`DL-055`, `DL-057`, `DL-058`): GPS → **Uber H3 Res 9 (cạnh ~175 m)** ngay tại Client; Chọn thủ công (`WU-M03`) theo **Tìm kiếm Phường/Xã toàn quốc 3.321 đơn vị** (kèm dòng phụ Tỉnh/TP & nhấn badge trùng tên; giữ chạm bản đồ 34 Tỉnh → Phường dự phòng) **→ Chạm chọn ô lục giác H3 Res 9 (~175 m)** có tâm thuộc Phường đang chọn; hoặc Từ chối cả hai (`NONE`).
   - Đo tốc độ tự động bằng 1 nút (`Ping → Jitter → Download → Upload`) qua LibreSpeed, xử lý gián đoạn/tiếp tục trong hạn phiên 10 phút, xử lý hàng chờ `QUEUED` và nhãn `CAPPED`.
   - Phiếu khảo sát trải nghiệm tùy chọn sau đo (1–5 sao, 7 hoạt động bị ảnh hưởng).
-  - Bản đồ chất lượng mạng thống nhất 2 góc nhìn trên **cùng 1 tập dữ liệu (`GPS + MANUAL`)**: Lớp Ô lục giác ~175 m (H3 Res 9) và Lớp Tổng quan Phường/Xã (`DL-055`), bộ lọc đa tiêu chí, chi tiết ô/khu vực, ngưỡng hiển thị ≥ 5 phiên.
+  - Bản đồ chất lượng mạng thống nhất 2 góc nhìn trên **cùng 1 tập dữ liệu (`GPS + MANUAL`)**: Lớp Ô lục giác ~175 m (H3 Res 9) và Lớp Tổng quan Phường/Xã (`DL-055`), bộ lọc đa tiêu chí (Khu vực gọn 2 ô gồm Dropdown 34 Tỉnh/TP + Combobox tìm kiếm Phường/Xã toàn quốc theo `DL-057`), lớp viền ranh giới nền theo mức zoom (`DL-058`), chi tiết ô/khu vực, ngưỡng hiển thị ≥ 5 phiên.
   - Lịch sử đo cục bộ trên trình duyệt (tối đa 200 bản ghi quay vòng, cho phép người dùng tự xóa).
   - Hỗ trợ cài đặt PWA (HTTPS).
 - **Web Admin (PWA):**
@@ -61,7 +61,7 @@
 - Quên mật khẩu qua email và xác thực 2 lớp (2FA) cho Admin.
 - Dark Mode và đa ngôn ngữ (chỉ Light Mode, chỉ Tiếng Việt).
 - Tự động đọc thông số vô tuyến (RSRP, SINR, Cell ID, tên nhà mạng) từ trình duyệt.
-- Viết code ứng dụng sản phẩm trong bộ tài liệu phân tích/thiết kế này.
+- *(Ghi chú chuyển giai đoạn `DL-056`: Quy tắc "không viết code ứng dụng trong giai đoạn thiết kế" đã kết thúc cùng mốc Tuần 6 ngày 12/12/2026; từ Tuần 7 chính thức lập trình mã nguồn sản phẩm theo đúng phạm vi Mục 3.1).*
 
 ---
 
@@ -131,7 +131,7 @@ flowchart TB
 1. **Truy cập & Đồng ý quyền riêng tư:** Lần đầu mở ứng dụng, hiển thị Modal đồng ý quyền riêng tư (có link popup Chính sách quyền riêng tư). Bắt buộc đồng ý mới được phép đo & khảo sát; nếu từ chối/đóng Modal, người dùng vẫn được **xem Bản đồ cộng đồng ở chế độ chỉ đọc** và sẽ thấy lại Modal khi bấm sang chức năng đo. `CONFIRMED`
 2. **Khai báo kết nối & Chọn vị trí:**
    - Chọn bắt buộc: Nhà mạng (`isp`), Phương thức kết nối (`connection_type`), Loại đường truyền cố định (`fixed_line_type`). Tự động điền lại lựa chọn lần trước (X5). Ràng buộc logic: khi chọn `4G`/`5G`, tự động gán `fixed_line_type = NOT_APPLICABLE` và khóa trường này (DL-043). `CONFIRMED`
-   - Chọn vị trí theo 1 trong 3 cách (`DL-055`): cấp quyền GPS (trình duyệt xin quyền riêng → đổi sang **Uber H3 Res 9 ~175 m** ngay tại client bằng `h3-js`), chọn thủ công 3 bước bắt buộc **`Tỉnh/Thành phố → Phường/Xã → Chạm chọn ô lục giác H3 Res 9 (~175 m)`** trên bản đồ `WU-M03`, hoặc từ chối cả hai (`NONE`). `CONFIRMED`
+   - Chọn vị trí theo 1 trong 3 cách (`DL-055`, `DL-057`, `DL-058`): cấp quyền GPS (trình duyệt xin quyền riêng → đổi sang **Uber H3 Res 9 ~175 m** ngay tại client bằng `h3-js`), chọn thủ công trên `WU-M03` (**tìm kiếm Phường/Xã toàn quốc** kèm dòng phụ Tỉnh/TP hoặc chạm bản đồ 34 Tỉnh → Phường dự phòng, sau đó **chạm chọn ô lục giác H3 Res 9 ~175 m** có tâm thuộc Phường đang chọn), hoặc từ chối cả hai (`NONE`). `CONFIRMED`
 3. **Khởi tạo & Bắt đầu phiên đo:**
    - Gọi Backend xin cấp phiên đo (`measurement_sessions`, hạn 10 phút). Backend kiểm tra Anonymous Device Token (tạo mới nếu chưa có), kiểm tra Rate Limit và số phiên đồng thời.
    - Nếu máy chủ đo quá tải, phiên vào hàng chờ `QUEUED` và hỏi lại định kỳ (X7). `CONFIRMED`
@@ -144,15 +144,15 @@ flowchart TB
 
 ### 7.2. Luồng xem Bản đồ chất lượng mạng (Web User)
 1. Chọn góc nhìn bản đồ trên **cùng 1 tập dữ liệu thống nhất (`GPS + MANUAL` — `DL-055`)**: **Lớp Ô lục giác ~175 m (H3 Res 9)** hoặc **Lớp Tổng quan Phường/Xã** (tổng mẫu các ô H3 trong Phường khớp 100% số liệu Phường). `CONFIRMED`
-2. Chọn chỉ số hiển thị (`Download`, `Upload`, `Ping`, `Jitter`) và áp dụng bộ lọc (thời gian — mặc định 30 ngày gần nhất, khu vực, nhà mạng, loại kết nối). Web User **không** hiển thị bộ lọc nguồn dữ liệu — ở chế độ `DEMO`, Backend tự động gộp mặc định 3 nguồn (`REAL + SIMULATED + PUBLIC`), còn ở `PRODUCTION` chỉ trả `REAL` (`DL-048`). `CONFIRMED`
+2. Chọn chỉ số hiển thị (`Download`, `Upload`, `Ping`, `Jitter`) và áp dụng bộ lọc (thời gian — mặc định 30 ngày gần nhất; khu vực gọn 2 ô gồm **Dropdown 34 Tỉnh/TP** + **Combobox tìm kiếm Phường/Xã toàn quốc** theo `DL-057`; nhà mạng; loại kết nối). Web User **không** hiển thị bộ lọc nguồn dữ liệu — ở chế độ `DEMO`, Backend tự động gộp mặc định 3 nguồn (`REAL + SIMULATED + PUBLIC`), còn ở `PRODUCTION` chỉ trả `REAL` (`DL-048`). `CONFIRMED`
 3. Backend truy vấn, áp dụng ngưỡng ≥ 5 phiên hoàn chỉnh hợp lệ và quy tắc bảo vệ `REAL`, chỉ trả về các ô/khu vực đủ ngưỡng (tuyệt đối không trả trường `sourceBreakdown` ra Client công khai — `DL-048`). `CONFIRMED`
 4. Nhấn vào ô/khu vực để xem chi tiết thống kê (trung bình 4 chỉ số, số lượng mẫu *n*, mức hài lòng khi k ≥ 5; ẩn hoàn toàn phân rã theo nguồn dữ liệu trên Web User — `DL-048`). `CONFIRMED`
 
 ### 7.3. Luồng quản trị (Web Admin)
 1. Đăng nhập bằng tài khoản Admin (HttpOnly Cookie). `CONFIRMED`
 2. Xem **Bản đồ thống kê** (áp ngưỡng ≥ 5, hỗ trợ gom cụm H3 Res 9 → 8 → 7 → 6 và lọc `locationType`) và **Bảng xếp hạng khu vực** (có nút gạt `groupBy`: **Phường/Xã** | **Ô H3 Res 9**, gộp thống nhất `GPS + MANUAL`, xếp theo 1 chỉ số đơn lẻ kèm số mẫu *n*). `CONFIRMED`
-3. Xem **Bảng quản lý dữ liệu đo** (100% bản ghi, không áp ngưỡng 5), lọc đa tiêu chí, kiểm duyệt bản ghi `FLAGGED`/`VALID`, đánh dấu `INVALID` (kèm lý do) hoặc hoàn tác về `VALID`; mọi thao tác ghi vào `moderation_logs`. `CONFIRMED`
-4. Chuyển chế độ `DEMO` ↔ `PRODUCTION` và chỉnh tham số trong `system_configs`. `CONFIRMED`
+3. Xem **Bảng quản lý dữ liệu đo** (100% bản ghi, không áp ngưỡng 5), lọc đa tiêu chí (gồm tách *Hợp lệ từ đầu* vs *Đã duyệt* theo Cách A `DL-056`), kiểm duyệt bản ghi `FLAGGED`/`VALID`, **Bỏ duyệt (`VALID → FLAGGED`)**, đánh dấu `INVALID` (kèm lý do) hoặc hoàn tác về `VALID`/`FLAGGED`; mọi thao tác ghi vào `moderation_logs`. `CONFIRMED`
+4. Quản lý tham số trong `system_configs` (gồm **16 khóa PoC**, khóa chỉ đọc `system_mode = DEMO` trong PoC theo `DL-056`; thiết kế chuyển đổi `DEMO ↔ PRODUCTION` bảo lưu cho giai đoạn sau PoC). `CONFIRMED`
 5. Quản lý tài khoản Admin (tạo mới, khóa/mở khóa, đổi mật khẩu). `CONFIRMED`
 6. Xuất dữ liệu đo chi tiết (**CSV** kèm `h3_index`) và báo cáo tổng hợp (**Excel .xlsx** / PDF). `CONFIRMED`
 
@@ -164,7 +164,7 @@ flowchart TB
 - **BR-01 (Quan hệ Phiên – Kết quả – Khảo sát):** Tách `measurement_sessions` và `measurements`. Một phiên đo có tối đa 1 kết quả đo (`1 – 0..1`) và tối đa 1 phiếu khảo sát (`1 – 0..1`). Không cho nộp khảo sát độc lập. Dữ liệu nạp sẵn (`SIMULATED`, `PUBLIC`) có `session_id = NULL`.
 - **BR-02 (Khai báo kết nối bắt buộc trước khi đo):** `isp`, `connection_type`, `fixed_line_type` bắt buộc khai báo trước khi đo và lưu tại `measurements`. Tự động nhớ lựa chọn lần trước cục bộ (**X5**). Khi chọn `4G`/`5G`, tự động gán `fixed_line_type = NOT_APPLICABLE` và khóa trường này cả ở UI lẫn Backend (DL-043).
 - **BR-03 (Nguồn dữ liệu & Chế độ hệ thống):** Người dùng thật đo luôn lưu `source = REAL`. `DEMO`/`PRODUCTION` chỉ là bộ lọc hiển thị và chọn gói Rate Limit; chuyển chế độ không sửa/xóa dữ liệu gốc. `PRODUCTION` chỉ hiển thị `REAL` (**X1**).
-- **BR-04 (Vị trí 3 trường hợp & Thống nhất Uber H3 Res 9 — `DL-055`):** `GPS` (Client mã hóa `lat/lng` → `h3_index` Res 9 ~175 m → Backend tính `ward_code` từ tâm ô H3), `MANUAL` (bắt buộc 3 bước `Tỉnh/Thành phố → Phường/Xã → Chạm chọn ô lục giác H3 Res 9` trên bản đồ `WU-M03`, gửi `h3_index` + `province_code` + `ward_code`), hoặc `NONE` (không vị trí — lưu nhưng không lên bản đồ). Bỏ cấp Khu phố/Thôn/Ấp. 100% bản ghi có vị trí đều có đủ `h3_index` + `ward_code` + `province_code`.
+- **BR-04 (Vị trí 3 trường hợp & Thống nhất Uber H3 Res 9 — `DL-055`, `DL-057`, `DL-058`):** `GPS` (Client mã hóa `lat/lng` → `h3_index` Res 9 ~175 m → Backend tính `ward_code` từ tâm ô H3), `MANUAL` (trên `WU-M03`: tìm **Phường/Xã toàn quốc** có dòng phụ Tỉnh/TP hoặc chạm bản đồ 34 Tỉnh → Phường dự phòng, sau đó bắt buộc **chạm chọn ô lục giác H3 Res 9 ~175 m** có tâm thuộc Phường đang chọn, gửi `h3_index` + `province_code` + `ward_code` để Backend xác thực 1–1 theo tâm ô H3), hoặc `NONE` (không vị trí — lưu nhưng không lên bản đồ). Bỏ cấp Khu phố/Thôn/Ấp. 100% bản ghi có vị trí đều có đủ `h3_index` + `ward_code` + `province_code`.
 - **BR-05 (Mô hình trạng thái & CAPPED):** `validation_status` (`VALID`, `FLAGGED`, `INVALID`) + 4 cột trạng thái chỉ số (`OK`, `FAILED`, `NOT_RUN`, và `CAPPED` cho Download/Upload). Backend tự tính `CAPPED` khi tốc độ ≥ 95% `speedtest_servers.bandwidth_cap_mbps` (ngưỡng tỷ lệ lấy từ `system_configs`).
 - **BR-06 (Ngưỡng 5 phiên & Xử lý PARTIAL / CAPPED):**
   1. Ngưỡng ≥ 5 tính theo **phiên hoàn chỉnh, hợp lệ, đủ 4 thông số** (`validation_status = VALID` và cả 4 chỉ số `= OK`).
@@ -176,7 +176,7 @@ flowchart TB
   7. Ngưỡng xử lý hoàn toàn tại Server.
   8. Admin tuân thủ ngưỡng 5 trên bản đồ thống kê và mặc định lọc *n* ≥ 5 trên xếp hạng; riêng bảng quản lý dữ liệu Admin xem 100% bản ghi.
 - **BR-07 (Tự động gắn cờ FLAGGED — Gói 3A / 11 quy tắc `DL-051`):** Gắn `FLAGGED` theo 4 nhóm / 11 quy tắc (Vật lý, Tương quan viễn thông, Hành vi/Bot — gồm trùng lặp cùng thiết bị + cùng `h3_index` + 4 chỉ số lệch `≤ 0.1` trong 10 phút, Ngoại lai không gian). Ngưỡng lưu trong `system_configs.anomaly_rules` JSON. **Ẩn cờ `FLAGGED` với Web User** (API trả kết quả đo bình thường cho người dùng, chỉ ẩn bản ghi khỏi thống kê bản đồ chờ Admin kiểm duyệt — `DL-044`).
-- **BR-08 (Kiểm duyệt không xóa dữ liệu gốc):** Admin chỉ đổi `validation_status` (`INVALID` kèm lý do hoặc hoàn tác `VALID`) và bắt buộc ghi `moderation_logs`.
+- **BR-08 (Kiểm duyệt không xóa dữ liệu gốc — Cách A `DL-056`):** Admin chỉ đổi `validation_status` (Duyệt `FLAGGED → VALID`, **Bỏ duyệt `VALID → FLAGGED`**, đánh dấu `→ INVALID`, hoàn tác `INVALID → VALID | FLAGGED`) kèm lý do bắt buộc (`≥ 3` ký tự) và ghi `moderation_logs` để phân biệt *Hợp lệ từ đầu* vs *Đã duyệt*.
 - **BR-09 (Xếp hạng khu vực Admin):** Chọn 1 chỉ số đơn lẻ (`Download`/`Upload` xếp tăng dần; `Ping`/`Jitter` xếp giảm dần), luôn hiển thị số mẫu *n* và bộ lọc *n* tối thiểu (mặc định 5).
 - **BR-10 (Lịch sử cục bộ & Hàng chờ):** Lịch sử cục bộ giữ tối đa 200 bản ghi quay vòng (**X6**), lưu đến khi người dùng tự xóa. Quá tải máy chủ đo dùng hàng chờ `QUEUED` (**X7**).
 
@@ -222,12 +222,14 @@ flowchart TB
   | Giới hạn Thiết bị (giờ — Sliding Window 60p) | 10 phiên/giờ | 20 phiên/giờ |
   | Giới hạn IP (giờ — Sliding Window 60p) | 30 phiên/giờ | 60 phiên/giờ |
   | Giới hạn Thiết bị (ngày) | 30 phiên/ngày | 60 phiên/ngày |
-  | Phiên đồng thời (`max_concurrent_sessions`) | 2 phiên | 4 phiên |
+  | Phiên đồng thời (`max_concurrent_sessions`) | 2 phiên | 3 phiên *(PoC `DL-056`)* |
   | Kích thước hàng chờ `QUEUED` (`max_queue_size`) | 10 phiên | 20 phiên |
   | Thời gian chờ tối đa hàng chờ (`queue_timeout`) | 60 giây | 60 giây |
   | Chu kỳ polling hàng chờ (`queue_poll_interval`) | 3 giây | 3 giây |
   | Giữ chỗ phiên đang đo (`running_lease`) | 90 giây | 90 giây |
   | Khóa mềm khi spam (> 5 request bị từ chối/phút) | 15 phút (ngoài `Retry-After`) | 5 phút (ngoài `Retry-After`) |
+
+  *(Ghi chú PoC `DL-056`: Bộ seed `01_seed_core_catalogs.sql` tinh gọn còn **16 khóa `system_configs`** dành cho `DEMO`, tạm lược bỏ 7 khóa `prod_*` do `system_mode = DEMO` chỉ đọc ở PoC; cột `PRODUCTION` giữ nguyên làm chuẩn kiến trúc khi mở rộng sau PoC).*
 
 ---
 
@@ -266,7 +268,7 @@ flowchart TB
 
 ## 13. DEMO / PRODUCTION
 
-- **Chế độ khởi tạo mặc định:** **`DEMO`**. `CONFIRMED`
+- **Chế độ khởi tạo mặc định:** **`DEMO`** *(khóa chỉ đọc trong 16 khóa PoC theo `DL-056`; thiết kế chuyển đổi `PRODUCTION` vẫn được bảo lưu trong kiến trúc để kích hoạt sau PoC)*. `CONFIRMED`
 - **Quyền chuyển đổi:** Chỉ Admin được chuyển đổi; tác động toàn hệ thống (Web User và Web Admin dùng chung). `CONFIRMED`
 - **3 nguồn dữ liệu gốc (`measurements.source`):** `REAL`, `SIMULATED`, `PUBLIC` *(nguồn dữ liệu `VNPT` bị loại bỏ theo `DL-048` vì VNPT không cấp dữ liệu đầu vào; nhà mạng `VNPT` trong `isp_enum` vẫn giữ nguyên)*. Dữ liệu người dùng thật luôn lưu `REAL`. `CONFIRMED`
 - **Chế độ `PRODUCTION`:**
@@ -311,7 +313,7 @@ Tất cả các hạng mục dưới đây đã được xác nhận (`CONFIRMED
 
 ## 15. Database và API ở mức định hướng
 
-*(Chi tiết sẽ được thiết kế chính thức ở Giai đoạn 2 và Giai đoạn 3; không tạo ERD/API ở Giai đoạn 0).*
+*(Đã hoàn tất chi tiết ở GĐ2 & GĐ3 — xem [DATABASE_ERD.dbml](../02-database/DATABASE_ERD.dbml), [DATA_DICTIONARY.md](../02-database/DATA_DICTIONARY.md) và [API_ENDPOINTS.md](../03-api/API_ENDPOINTS.md)).*
 
 ### 15.1. Định hướng Database (PostgreSQL + PostGIS) — 10 bảng lõi (`CONFIRMED`)
 - **Phân hệ Huy (7 bảng):**
@@ -346,7 +348,7 @@ Tất cả các hạng mục dưới đây đã được xác nhận (`CONFIRMED
 
 ## 17. Các quyết định đã chốt
 
-Toàn bộ **51 quyết định `CONFIRMED`** (`DL-001`–`DL-055`, ngoại trừ 3 mục `REJECTED` và 1 mục `PENDING` chỉ còn chờ thông tin triển khai/pháp lý ngoài; **0 mục `PROPOSED`**) cùng bảng đối chiếu **12 mâu thuẫn đã giải quyết** (`CF-01`–`CF-12`) được lưu đầy đủ tại [DECISION_LOG.md](file:///c:/Project/docs/analysis-design/00-context/DECISION_LOG.md).
+Toàn bộ **54 quyết định `CONFIRMED`** (`DL-001`–`DL-058`, ngoại trừ 3 mục `REJECTED` và 1 mục `PENDING` chỉ còn chờ thông tin triển khai/pháp lý ngoài; **0 mục `PROPOSED`**) cùng bảng đối chiếu **12 mâu thuẫn đã giải quyết** (`CF-01`–`CF-12`) được lưu đầy đủ tại [DECISION_LOG.md](./DECISION_LOG.md).
 
 ---
 
@@ -365,13 +367,21 @@ Toàn bộ **51 quyết định `CONFIRMED`** (`DL-001`–`DL-055`, ngoại tr�
 
 ---
 
-## 19. Thứ tự triển khai
+## 19. Lộ trình triển khai & Tiến độ thực tế (Cập nhật 13/12/2026)
 
-Thực hiện tuần tự, **chỉ chuyển giai đoạn khi có xác nhận của người dùng**:
-1. **Giai đoạn 0 (Hiện tại):** Kiểm toán 4 tài liệu nguồn → `NET_SURVEY_MASTER_CONTEXT.md` + `DECISION_LOG.md` + trình duyệt 3 nhóm đề xuất.
-2. **Giai đoạn 1:** Phân tích lại từ đầu **Web User Features** (`WEB_USER_FEATURES.md`), **Screen Map** (`SCREEN_MAP.md`), và **Mockup HTML/CSS/JS tương tác** (Desktop `1440×900`, responsive Mobile/Tablet).
-3. **Giai đoạn 2:** Thiết kế **ERD DBML** (`DATABASE_ERD.dbml`) và **Data Dictionary** (`DATA_DICTIONARY.md`) chung cho Web User & Web Admin.
-4. **Giai đoạn 3:** Thiết kế **Bảng API Endpoint** (`API_ENDPOINTS.md`) và **Ma trận truy vết** (`TRACEABILITY_MATRIX.md`) xuyên suốt 4 chiều `Feature → Screen → DB Table → API`.
+Bám sát lộ trình chương trình **HKDN UTH – VNPT NET** (18 tuần: `01/11/2026 – 06/03/2027`):
+
+1. **GĐ0–GĐ3 Phân tích & Thiết kế (Tuần 1–6, `01/11 – 12/12/2026`) — ✅ ĐÃ HOÀN TẤT 100%:**
+   - Chốt 76 câu hỏi & toàn bộ `DL-001`–`DL-058` (`0` mục `PROPOSED`).
+   - Hoàn tất Prototype HTML tương tác tích hợp 100% ranh giới thật `geo-bundle.js` (đã cập nhật `DL-057` tìm kiếm Phường/Xã toàn quốc cho `WU-M03`/`WU-S02` và `DL-058` lớp viền ranh giới nền + quy tắc 1–1 theo tâm ô H3) và Figma Web User v2 (ngôn ngữ thân thiện `DL-054`; cần vẽ bổ sung combobox `WU-M03`/`WU-S02` theo `DL-057` & viền nền `DL-058`).
+   - Hoàn tất ERD DBML/Drawio + Data Dictionary (10 bảng lõi / 96 cột / 14 FK / 16 khóa PoC), 33 APIs + Ma trận truy vết 4 tầng.
+   - Xuất hoàn chỉnh gói `data-seeds/` chuẩn **Uber H3 Res 9** (34 Tỉnh, 3.321 Phường/Xã, 67.245 mẫu Ookla, 5.000 mẫu giả lập) và khởi tạo GitHub repo `Net_survey_User` (`eae2587`).
+2. **GĐ4 Lập trình & Tích hợp (Tuần 7–16, `13/12/2026 – 20/02/2027`) — ▶ GIAI ĐOẠN HIỆN TẠI (BẮT ĐẦU TUẦN 7):**
+   - **Tuần 7 (`13/12 – 19/12/2026`):** Rà soát cấu trúc workspace, khởi tạo Docker Compose (PostgreSQL + PostGIS nạp `00`–`04`), khung Backend Spring Boot (Modular Monolith) & Frontend React + TypeScript PWA; đối chiếu hợp đồng tích hợp LibreSpeed với Đức.
+   - **Tuần 8 (`20/12 – 26/12/2026`):** Mốc **Xây dựng prototype chạy được** & Báo cáo tháng 2.
+   - **Tuần 9 (`27/12/2026 – 02/01/2027`):** Mốc **Đánh giá giữa kỳ** (Đánh giá chéo Phân tích & Thiết kế).
+   - **Tuần 10–16 (`03/01 – 20/02/2027`):** Phát triển hoàn chỉnh Web User / Web Admin / Backend, kiểm thử tích hợp & hoàn thiện gần cuối.
+3. **GĐ5 Demo & Nghiệm thu (Tuần 17–18, `21/02 – 06/03/2027`) — ⏳ SẮP TỚI:** Trình bày, demo sản phẩm, đánh giá chéo cuối kỳ & bàn giao hồ sơ.
 
 ---
 

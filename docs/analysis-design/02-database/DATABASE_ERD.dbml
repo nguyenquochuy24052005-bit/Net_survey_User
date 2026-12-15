@@ -81,7 +81,7 @@ Enum fixed_line_type_enum {
 
 Enum location_type_enum {
   GPS    [note: 'Người dùng cấp GPS -> Client mã hóa bằng h3-js gửi h3_index Res 9 (~175 m), Backend suy ward_code (DL-055)']
-  MANUAL [note: 'Người dùng chọn thủ công 3 bước bắt buộc: province_code -> ward_code -> chạm ô lục giác h3_index Res 9 trên bản đồ WU-M03 (DL-055)']
+  MANUAL [note: 'Người dùng chọn thủ công trên Modal WU-M03: tìm kiếm Phường/Xã toàn quốc (hoặc chạm bản đồ Tỉnh -> Phường dự phòng) -> chạm ô lục giác h3_index Res 9 theo quy tắc 1-1 tâm ô H3 (DL-055, DL-057, DL-058)']
   NONE   [note: 'Người dùng từ chối chia sẻ vị trí (h3_index/province_code/ward_code = NULL, không hiển thị lên bản đồ)']
 }
 
@@ -149,7 +149,7 @@ Table administrative_units {
   name          varchar(120)                    [not null, note: 'Tên ngắn gọn hiển thị (vd: Sài Gòn, Hồ Chí Minh)']
   full_name     varchar(160)                    [not null, note: 'Tên đầy đủ (vd: Phường Sài Gòn, TP. Hồ Chí Minh)']
   centroid_geom "geometry(Point, 4326)"         [null, note: 'Tọa độ tâm đơn vị hành chính phục vụ điều hướng bản đồ (cho phép NULL)']
-  boundary_geom "geometry(MultiPolygon, 4326)"  [null, note: 'Đa giác ranh giới từ OSM Việt Nam đã simplify — CHO PHÉP NULL theo DL-021']
+  boundary_geom "geometry(MultiPolygon, 4326)"  [null, note: 'Đa giác ranh giới từ vietnamese-provinces-database v5.2.0 đã simplify (DL-049) — CHO PHÉP NULL theo DL-021']
   is_active     boolean                         [not null, default: true]
   created_at    timestamptz                     [not null, default: `now()`]
   updated_at    timestamptz                     [not null, default: `now()`]
@@ -214,10 +214,10 @@ Table measurements {
   fixed_line_type           fixed_line_type_enum          [not null, default: 'UNKNOWN', note: 'Loại đường truyền cố định (bắt buộc NOT_APPLICABLE khi 4G/5G, DL-043)']
 
   // Vị trí ẩn danh 3 trường hợp — TUYỆT ĐỐI không lưu GPS lat/lng gốc (DL-014, DL-020, DL-055)
-  location_type             location_type_enum            [not null, note: 'GPS (H3 Res 9 từ thiết bị), MANUAL (chọn 3 bước Tỉnh-Phường-ô H3 Res 9 trên bản đồ), hoặc NONE (không vị trí)']
+  location_type             location_type_enum            [not null, note: 'GPS (H3 Res 9 từ thiết bị), MANUAL (tìm Phường/Xã toàn quốc hoặc chạm bản đồ dự phòng -> chọn ô H3 Res 9 theo quy tắc 1-1 tâm ô, DL-057/DL-058), hoặc NONE (không vị trí)']
   h3_index                  char(15)                      [null, note: 'Mã ô lục giác Uber H3 Resolution 9 (15 ký tự hex, cạnh ~175 m, regex ^89[0-9a-f]{13}$) từ Client; NOT NULL khi GPS hoặc MANUAL (DL-055)']
-  province_code             varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Tỉnh/Thành (34 tỉnh mới): từ chọn thủ công 3 bước hoặc suy từ ward_code của tâm ô H3']
-  ward_code                 varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Phường/Xã: bắt buộc khi MANUAL; Backend tính từ tâm ô H3 khi GPS (fallback ST_DWithin ~500m)']
+  province_code             varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Tỉnh/Thành (34 tỉnh mới): từ chọn thủ công WU-M03 hoặc suy từ ward_code của tâm ô H3 (DL-058)']
+  ward_code                 varchar(20)                   [null, ref: > administrative_units.code, note: 'Mã Phường/Xã: bắt buộc khi MANUAL (Backend xác thực ST_Contains tâm ô H3 nằm trong ward_code); Backend tự tính từ tâm ô H3 khi GPS (fallback ST_DWithin ~500m) — quy tắc 1-1 tuyệt đối (DL-058)']
 
   // 4 chỉ số đo & 4 cột trạng thái riêng theo thứ tự Ping -> Jitter -> Download -> Upload (DL-017, DL-022)
   ping_ms                   numeric(8,2)                  [null, note: 'Độ trễ Ping (ms); NULL nếu FAILED hoặc NOT_RUN']
